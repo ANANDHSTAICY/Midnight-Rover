@@ -1,1 +1,1 @@
-https://dawn-rover.ai.studio
+To play click the link: https://dawn-rover.ai.studio
