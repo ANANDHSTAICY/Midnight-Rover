@@ -1,0 +1,6 @@
+{
+  "name": "Dawn Rover",
+  "description": "A sleek early-morning sunrise endless runner where you pilot an autonomous mechatronics rover, jumping over hazard barriers and collecting glowing solar energy cells.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

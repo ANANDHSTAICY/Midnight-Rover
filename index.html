@@ -1,0 +1,3282 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Dawn Rover</title>
+    <meta name="description" content="A sleek early-morning sunrise endless runner where you pilot an autonomous mechatronics rover, jumping over hazard barriers and collecting glowing solar energy cells." />
+    <meta property="og:title" content="Dawn Rover" />
+    <meta property="og:description" content="A sleek early-morning sunrise endless runner where you pilot an autonomous mechatronics rover, jumping over hazard barriers and collecting glowing solar energy cells." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      /* =====================================================================
+         Base Reset & ACES Filmic-Inspired Dawn Palette Tokens (no externals)
+         ===================================================================== */
+      :root {
+        --dawn-indigo: #0d132c;
+        --dawn-slate: #182144;
+        --dawn-amber: #eb9348;
+        --dawn-gold: #fad98d;
+        --dawn-ivory: #fff6e2;
+        --dawn-muted: rgba(255, 240, 214, 0.72);
+        --dawn-hairline: rgba(250, 217, 141, 0.24);
+        --font-display: 'Avenir Next', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+
+      *, *::before, *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: var(--dawn-indigo);
+        font-family: var(--font-display);
+        color: var(--dawn-ivory);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+      }
+
+      /* Full-viewport interactive game stage */
+      #game-stage {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        background: linear-gradient(180deg, #0d132c 0%, #212854 32%, #633e65 58%, #d67646 82%, #f8d88e 100%);
+      }
+
+      canvas#game-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      /* =====================================================================
+         Clean Unboxed Top HUD (No pills, no status clutter)
+         ===================================================================== */
+      .hud {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 10;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding: max(18px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) 12px max(22px, env(safe-area-inset-left));
+        pointer-events: none;
+        text-shadow: 0 2px 12px rgba(7, 10, 26, 0.65);
+      }
+
+      .hud-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        pointer-events: auto;
+      }
+
+      .wordmark {
+        font-size: clamp(1rem, 1.8vw, 1.2rem);
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        color: var(--dawn-ivory);
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid rgba(255, 240, 214, 0.22);
+        border-radius: 10px;
+        background: rgba(13, 19, 44, 0.42);
+        color: var(--dawn-ivory);
+        cursor: pointer;
+        transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+
+      .icon-btn:hover {
+        background: rgba(13, 19, 44, 0.68);
+        border-color: rgba(250, 217, 141, 0.55);
+      }
+
+      .icon-btn:active {
+        transform: scale(0.95);
+      }
+
+      .icon-btn:focus-visible {
+        outline: 2px solid var(--dawn-gold);
+        outline-offset: 2px;
+      }
+
+      .icon-btn svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .hud-metrics {
+        display: flex;
+        align-items: baseline;
+        gap: clamp(18px, 3vw, 34px);
+      }
+
+      .metric {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        line-height: 1.05;
+      }
+
+      .metric-label {
+        font-size: 0.72rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        color: var(--dawn-muted);
+        margin-bottom: 4px;
+      }
+
+      .metric-value {
+        font-size: clamp(1.15rem, 2.3vw, 1.55rem);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        color: var(--dawn-ivory);
+        transition: color 180ms ease;
+      }
+
+      .metric-value.accent {
+        color: var(--dawn-gold);
+      }
+
+      .metric-value.pop {
+        animation: scorePop 180ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes scorePop {
+        0% { transform: scale(1); }
+        45% { transform: scale(1.12); color: #fff2be; }
+        100% { transform: scale(1); }
+      }
+
+      /* =====================================================================
+         Overlays (Start & Game Over)
+         ===================================================================== */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+                    visibility 220ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .overlay.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      /* Start overlay floats gently over the live sunlit attract-mode scene */
+      #start-overlay {
+        background: radial-gradient(circle at 50% 42%, rgba(13, 19, 44, 0.20) 0%, rgba(13, 19, 44, 0.52) 100%);
+        text-align: center;
+      }
+
+      .start-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        max-width: 520px;
+        transform: translateY(-6vh);
+      }
+
+      .title {
+        font-size: clamp(2.8rem, 7vw, 4.75rem);
+        font-weight: 700;
+        letter-spacing: -0.035em;
+        line-height: 1;
+        color: var(--dawn-ivory);
+        text-shadow: 0 8px 34px rgba(8, 12, 30, 0.62);
+        margin-bottom: 14px;
+        text-wrap: balance;
+      }
+
+      .subtitle {
+        font-size: clamp(0.98rem, 1.8vw, 1.12rem);
+        font-weight: 400;
+        line-height: 1.5;
+        color: rgba(255, 244, 224, 0.90);
+        text-shadow: 0 2px 14px rgba(8, 12, 30, 0.62);
+        max-width: 38ch;
+        margin-bottom: 28px;
+      }
+
+      .controls-hint {
+        margin-top: 18px;
+        font-size: 0.84rem;
+        color: rgba(255, 242, 218, 0.80);
+        letter-spacing: 0.01em;
+        text-shadow: 0 2px 10px rgba(8, 12, 30, 0.68);
+      }
+
+      .controls-hint span.sep {
+        margin: 0 8px;
+        opacity: 0.5;
+      }
+
+      /* Game over panel with crisp twilight frosted surface */
+      #gameover-overlay {
+        background: rgba(11, 16, 38, 0.54);
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+      }
+
+      .panel {
+        width: 100%;
+        max-width: 380px;
+        padding: 32px 28px 28px;
+        border-radius: 18px;
+        background: rgba(14, 20, 46, 0.86);
+        border: 1px solid var(--dawn-hairline);
+        box-shadow: 0 24px 64px rgba(6, 9, 24, 0.58);
+        text-align: center;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        transform: translateY(0) scale(1);
+        transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .overlay.hidden .panel {
+        transform: translateY(12px) scale(0.97);
+      }
+
+      .panel-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: var(--dawn-ivory);
+        margin-bottom: 6px;
+      }
+
+      .panel-note {
+        font-size: 0.9rem;
+        color: var(--dawn-gold);
+        min-height: 1.3em;
+        margin-bottom: 22px;
+      }
+
+      .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        padding: 18px 0;
+        margin-bottom: 24px;
+        border-top: 1px solid rgba(255, 240, 214, 0.12);
+        border-bottom: 1px solid rgba(255, 240, 214, 0.12);
+      }
+
+      .summary-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .summary-label {
+        font-size: 0.74rem;
+        color: var(--dawn-muted);
+      }
+
+      .summary-value {
+        font-size: 1.45rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        color: var(--dawn-ivory);
+      }
+
+      .summary-value.gold {
+        color: var(--dawn-gold);
+      }
+
+      /* Primary action button */
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 176px;
+        min-height: 48px;
+        padding: 12px 32px;
+        border: none;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #fbe09c 0%, #ee9a48 100%);
+        color: #131830;
+        font-family: inherit;
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        cursor: pointer;
+        box-shadow: 0 8px 24px rgba(238, 154, 72, 0.34);
+        transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                    filter 150ms cubic-bezier(0.16, 1, 0.3, 1),
+                    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .btn-primary:hover {
+        filter: brightness(1.06);
+        transform: translateY(-1px);
+        box-shadow: 0 12px 28px rgba(238, 154, 72, 0.44);
+      }
+
+      .btn-primary:active {
+        transform: translateY(1px) scale(0.98);
+      }
+
+      .btn-primary:focus-visible {
+        outline: 2px solid var(--dawn-ivory);
+        outline-offset: 3px;
+      }
+
+      .panel-hint {
+        margin-top: 14px;
+        font-size: 0.78rem;
+        color: var(--dawn-muted);
+      }
+
+      /* Subtle mobile adjustments */
+      @media (max-width: 600px) {
+        .hud {
+          padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
+        }
+
+        .icon-btn {
+          width: 44px;
+          height: 44px;
+        }
+
+        .hud-metrics {
+          gap: 14px;
+        }
+
+        .metric-speed {
+          display: none;
+        }
+
+        .start-content {
+          transform: translateY(-8vh);
+        }
+
+        .panel {
+          padding: 26px 20px 22px;
+        }
+      }
+
+      /* Honor reduced motion preference for CSS transitions */
+      @media (prefers-reduced-motion: reduce) {
+        .overlay, .panel, .btn-primary, .icon-btn, .metric-value.pop {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="game-stage" aria-label="Dawn Rover game">
+      <canvas id="game-canvas" aria-label="Dawn Rover playfield. Tap, click, or press Space to jump and double-jump."></canvas>
+
+      <!-- Clean unboxed HUD -->
+      <header class="hud">
+        <div class="hud-brand">
+          <span class="wordmark">Dawn Rover</span>
+          <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false" title="Toggle sound">
+            <svg id="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+              <path d="M18.8 5.2a9 9 0 0 1 0 13.6"></path>
+            </svg>
+            <svg id="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" style="display:none;">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+              <line x1="22" y1="9" x2="16" y2="15"></line>
+              <line x1="16" y1="9" x2="22" y2="15"></line>
+            </svg>
+          </button>
+        </div>
+
+        <div class="hud-metrics" aria-live="off">
+          <div class="metric metric-speed">
+            <span class="metric-label">Speed</span>
+            <span id="hud-speed" class="metric-value">1.0x</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Best</span>
+            <span id="hud-best" class="metric-value accent">0</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Score</span>
+            <span id="hud-score" class="metric-value">0</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Start Overlay -->
+      <section id="start-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+        <div class="start-content">
+          <h1 id="start-title" class="title">Dawn Rover</h1>
+          <p class="subtitle">Pilot your autonomous rover along the sunrise track. Jump hazard barriers and gather glowing solar cells.</p>
+          <button id="start-btn" class="btn-primary" type="button">Start Game</button>
+          <p class="controls-hint">
+            Space / ↑ / Tap to jump<span class="sep">·</span>Double-tap for double jump
+          </p>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameover-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+        <div class="panel">
+          <h2 id="gameover-title" class="panel-title">Run Complete</h2>
+          <p id="gameover-note" class="panel-note"></p>
+          <div class="summary-grid">
+            <div class="summary-item">
+              <span class="summary-label">Score</span>
+              <span id="final-score" class="summary-value">0</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Best</span>
+              <span id="final-best" class="summary-value gold">0</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Cells</span>
+              <span id="final-cells" class="summary-value">0</span>
+            </div>
+          </div>
+          <button id="restart-btn" class="btn-primary" type="button">Restart</button>
+          <p class="panel-hint">Press Space or Enter to run again</p>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        'use strict';
+
+        // ===================================================================
+        // 1. Configuration & Constants (Gameplay & Physics Unchanged)
+        // ===================================================================
+        const STORAGE_KEY_BEST = 'dawn_rover_best_score_v1';
+        const STORAGE_KEY_MUTE = 'dawn_rover_muted_v1';
+
+        const STATE = {
+          START: 'START',
+          PLAYING: 'PLAYING',
+          GAME_OVER: 'GAME_OVER',
+        };
+
+        // Physics & pacing constants (in logical world units / second)
+        const PHYSICS = {
+          GRAVITY: 2150,
+          JUMP_VEL: -705,
+          DOUBLE_JUMP_VEL: -645,
+          FALL_CUT_MULT: 2.05,       // Extra gravity when releasing jump early while ascending
+          BASE_SPEED: 375,
+          MAX_SPEED: 780,
+          PASSIVE_ACCEL: 2.8,        // Gentle speed climb per second alive
+          CELL_SPEED_BOOST: 7.5,     // Crisp speed nudge per collected solar cell
+          COYOTE_TIME: 0.09,         // Seconds after leaving ground where first jump still fires
+          JUMP_BUFFER_TIME: 0.12,    // Pre-landing jump buffer window
+          COMBO_WINDOW: 3.0,         // Seconds to chain consecutive solar cell pickups
+        };
+
+        // Solar cell scoring (+50 per solar cell)
+        const CELL_SCORE = 50;
+
+        const prefersReducedMotion =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Deterministic fast PRNG for repeatable pre-baked procedural textures
+        function mulberry32(seed) {
+          let a = seed >>> 0;
+          return () => {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        // Safe localStorage helpers (never throw in restricted iframes)
+        function readStorage(key, fallback) {
+          try {
+            const val = window.localStorage.getItem(key);
+            return val !== null ? val : fallback;
+          } catch {
+            return fallback;
+          }
+        }
+
+        function writeStorage(key, value) {
+          try {
+            window.localStorage.setItem(key, value);
+          } catch {
+            // Silently ignore quota or privacy errors
+          }
+        }
+
+        // ===================================================================
+        // 2. Synthesized Web Audio Feedback (Zero external audio files)
+        // ===================================================================
+        class SoundEngine {
+          constructor() {
+            this.ctx = null;
+            this.muted = readStorage(STORAGE_KEY_MUTE, '0') === '1';
+          }
+
+          unlock() {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return;
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+          }
+
+          toggleMute() {
+            this.muted = !this.muted;
+            writeStorage(STORAGE_KEY_MUTE, this.muted ? '1' : '0');
+            return this.muted;
+          }
+
+          _tone(type, freqStart, freqEnd, duration, gainPeak, delay = 0) {
+            if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            if (freqEnd !== freqStart) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+            }
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          }
+
+          playJump() {
+            this._tone('triangle', 190, 410, 0.12, 0.09);
+            this._tone('sine', 300, 520, 0.09, 0.04);
+          }
+
+          playDoubleJump() {
+            this._tone('triangle', 320, 680, 0.14, 0.08);
+            this._tone('sine', 520, 880, 0.11, 0.045, 0.015);
+          }
+
+          playLand() {
+            this._tone('sine', 120, 48, 0.075, 0.065);
+          }
+
+          playCell(comboIndex) {
+            // Warm sunlit major pentatonic chime ascending with streak
+            const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+            const base = scale[Math.min(comboIndex, scale.length - 1)];
+            this._tone('sine', base, base * 1.01, 0.22, 0.075);
+            this._tone('triangle', base * 1.5, base * 1.5, 0.16, 0.032, 0.02);
+          }
+
+          playCrash() {
+            this._tone('sawtooth', 140, 36, 0.28, 0.09);
+            this._tone('triangle', 220, 52, 0.22, 0.07);
+          }
+
+          playStart() {
+            this._tone('sine', 392.0, 392.0, 0.12, 0.055, 0);
+            this._tone('sine', 523.25, 523.25, 0.18, 0.065, 0.065);
+          }
+        }
+
+        const sfx = new SoundEngine();
+
+        // ===================================================================
+        // 3. DOM Elements & UI Synchronization
+        // ===================================================================
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const startOverlay = document.getElementById('start-overlay');
+        const gameoverOverlay = document.getElementById('gameover-overlay');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const muteBtn = document.getElementById('mute-btn');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+
+        const hudScoreEl = document.getElementById('hud-score');
+        const hudBestEl = document.getElementById('hud-best');
+        const hudSpeedEl = document.getElementById('hud-speed');
+        const gameoverTitleEl = document.getElementById('gameover-title');
+        const gameoverNoteEl = document.getElementById('gameover-note');
+        const finalScoreEl = document.getElementById('final-score');
+        const finalBestEl = document.getElementById('final-best');
+        const finalCellsEl = document.getElementById('final-cells');
+
+        function syncMuteUI() {
+          muteBtn.setAttribute('aria-pressed', sfx.muted ? 'true' : 'false');
+          iconSoundOn.style.display = sfx.muted ? 'none' : 'block';
+          iconSoundOff.style.display = sfx.muted ? 'block' : 'none';
+        }
+        syncMuteUI();
+
+        // ===================================================================
+        // 4. Offscreen Pre-Baked Procedural Textures & Bloom Sprites (60fps)
+        // ===================================================================
+        function makeOffscreen(w, h) {
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          return { canvas: c, ctx: c.getContext('2d') };
+        }
+
+        function bakeFilmGrainTile() {
+          const size = 256;
+          const { canvas: c, ctx: g } = makeOffscreen(size, size);
+          const img = g.createImageData(size, size);
+          const d = img.data;
+          const rand = mulberry32(4109);
+          for (let i = 0; i < d.length; i += 4) {
+            const v = Math.floor(rand() * 255);
+            d[i] = v;
+            d[i + 1] = Math.max(0, v - 4);
+            d[i + 2] = Math.min(255, v + 5);
+            d[i + 3] = 255;
+          }
+          g.putImageData(img, 0, 0);
+          return c;
+        }
+
+        function bakeBrushedMetalTile() {
+          const w = 128, h = 128;
+          const { canvas: c, ctx: g } = makeOffscreen(w, h);
+          const rand = mulberry32(9021);
+          g.clearRect(0, 0, w, h);
+
+          // Fine directional brushed-titanium streaks
+          for (let y = 0; y < h; y++) {
+            const bright = rand() > 0.48;
+            const alpha = 0.02 + rand() * 0.055;
+            g.fillStyle = bright
+              ? `rgba(255, 246, 232, ${alpha.toFixed(3)})`
+              : `rgba(14, 18, 38, ${(alpha * 1.15).toFixed(3)})`;
+            const segX = rand() * w;
+            const segW = 24 + rand() * 96;
+            g.fillRect(segX, y, segW, 1);
+            if (segX + segW > w) g.fillRect(0, y, segX + segW - w, 1);
+          }
+
+          // Micro-scratches catching the dawn sun
+          g.lineWidth = 0.7;
+          for (let i = 0; i < 24; i++) {
+            const x = rand() * w;
+            const y = rand() * h;
+            const len = 6 + rand() * 20;
+            const tilt = (rand() - 0.5) * 0.3;
+            g.strokeStyle = rand() > 0.4 ? 'rgba(255, 244, 214, 0.08)' : 'rgba(12, 16, 32, 0.09)';
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x + Math.cos(tilt) * len, y + Math.sin(tilt) * len);
+            g.stroke();
+          }
+          return c;
+        }
+
+        function bakeConcreteTrackTile() {
+          const w = 256, h = 128;
+          const { canvas: c, ctx: g } = makeOffscreen(w, h);
+          const rand = mulberry32(7331);
+          g.clearRect(0, 0, w, h);
+
+          // Matte aggregate asphalt/concrete pitting & subtle tonal patches
+          for (let i = 0; i < 1600; i++) {
+            const x = rand() * w;
+            const y = rand() * h;
+            const sz = rand() > 0.88 ? 2 : 1;
+            const light = rand() > 0.56;
+            const a = 0.03 + rand() * 0.075;
+            g.fillStyle = light
+              ? `rgba(255, 232, 198, ${(a * 0.65).toFixed(3)})`
+              : `rgba(8, 12, 26, ${(a * 1.45).toFixed(3)})`;
+            g.fillRect(x, y, sz, sz);
+          }
+
+          // Subtle horizontal wear streaks from rover wheels
+          for (let i = 0; i < 18; i++) {
+            const y = rand() * h;
+            g.fillStyle = rand() > 0.5 ? 'rgba(255, 232, 196, 0.028)' : 'rgba(10, 14, 28, 0.045)';
+            g.fillRect(0, y, w, 1 + rand() * 2);
+          }
+
+          // Fine hairline slab cracks with paired highlight/shadow micro-relief
+          for (let i = 0; i < 4; i++) {
+            let cx = rand() * w;
+            let cy = 4 + rand() * (h - 24);
+            const pts = [{ x: cx, y: cy }];
+            for (let s = 0; s < 5; s++) {
+              cx += 6 + rand() * 14;
+              cy += (rand() - 0.5) * 10;
+              pts.push({ x: cx, y: cy });
+            }
+            g.lineWidth = 0.8;
+            g.strokeStyle = 'rgba(10, 14, 30, 0.34)';
+            g.beginPath();
+            pts.forEach((p, idx) => (idx === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
+            g.stroke();
+
+            g.strokeStyle = 'rgba(255, 224, 174, 0.14)';
+            g.beginPath();
+            pts.forEach((p, idx) => (idx === 0 ? g.moveTo(p.x, p.y - 0.9) : g.lineTo(p.x, p.y - 0.9)));
+            g.stroke();
+          }
+
+          return c;
+        }
+
+        function bakeBarrierWearTile() {
+          const size = 128;
+          const { canvas: c, ctx: g } = makeOffscreen(size, size);
+          const rand = mulberry32(2049);
+          g.clearRect(0, 0, size, size);
+
+          // Matte stipple & industrial paint grain
+          for (let i = 0; i < 650; i++) {
+            const x = rand() * size;
+            const y = rand() * size;
+            const sz = rand() > 0.85 ? 2 : 1;
+            g.fillStyle = rand() > 0.5
+              ? `rgba(255, 238, 204, ${(0.02 + rand() * 0.045).toFixed(3)})`
+              : `rgba(10, 12, 22, ${(0.03 + rand() * 0.07).toFixed(3)})`;
+            g.fillRect(x, y, sz, sz);
+          }
+
+          // Fine diagonal edge scuffs & micro-scratches
+          g.lineWidth = 0.8;
+          for (let i = 0; i < 22; i++) {
+            const x = rand() * size;
+            const y = rand() * size;
+            const len = 5 + rand() * 14;
+            const ang = (rand() - 0.5) * 1.1;
+            g.strokeStyle = rand() > 0.45 ? 'rgba(255, 240, 206, 0.09)' : 'rgba(10, 12, 24, 0.12)';
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+            g.stroke();
+          }
+
+          return c;
+        }
+
+        function bakeRadialGlow(size, stops) {
+          const { canvas: c, ctx: g } = makeOffscreen(size, size);
+          const r = size / 2;
+          const grad = g.createRadialGradient(r, r, 0, r, r, r);
+          for (const [offset, color] of stops) {
+            grad.addColorStop(offset, color);
+          }
+          g.fillStyle = grad;
+          g.fillRect(0, 0, size, size);
+          return c;
+        }
+
+        function bakeMistPuff() {
+          const w = 220, h = 96;
+          const { canvas: c, ctx: g } = makeOffscreen(w, h);
+          const rand = mulberry32(8877);
+          for (let i = 0; i < 9; i++) {
+            const px = 38 + (i / 8) * (w - 76) + (rand() - 0.5) * 18;
+            const py = h * 0.56 + (rand() - 0.5) * 18;
+            const rx = 34 + rand() * 28;
+            const ry = 18 + rand() * 16;
+            const grad = g.createRadialGradient(px, py, 2, px, py, rx);
+            grad.addColorStop(0, 'rgba(255, 232, 198, 0.28)');
+            grad.addColorStop(0.55, 'rgba(232, 178, 152, 0.12)');
+            grad.addColorStop(1, 'rgba(232, 178, 152, 0)');
+            g.save();
+            g.translate(px, py);
+            g.scale(1, ry / rx);
+            g.translate(-px, -py);
+            g.fillStyle = grad;
+            g.beginPath();
+            g.arc(px, py, rx, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
+          }
+          return c;
+        }
+
+        function bakeCausticTile() {
+          const w = 256, h = 64;
+          const { canvas: c, ctx: g } = makeOffscreen(w, h);
+          g.clearRect(0, 0, w, h);
+
+          // Soft interlocking golden water caustic wave filaments (tileable horizontally)
+          g.lineCap = 'round';
+          for (let layer = 0; layer < 4; layer++) {
+            const baseY = 10 + layer * 14;
+            const phase = layer * 1.45;
+            g.strokeStyle = layer % 2 === 0 ? 'rgba(255, 232, 162, 0.42)' : 'rgba(255, 206, 128, 0.30)';
+            g.lineWidth = layer % 2 === 0 ? 1.7 : 1.1;
+            g.beginPath();
+            for (let x = 0; x <= w; x += 6) {
+              const t = (x / w) * Math.PI * 2;
+              const y = baseY + Math.sin(t * 3 + phase) * 5.2 + Math.cos(t * 5 - phase * 0.7) * 2.4;
+              if (x === 0) g.moveTo(x, y);
+              else g.lineTo(x, y);
+            }
+            g.stroke();
+
+            // Delicate highlight bead nodes at caustic intersections
+            for (let k = 0; k < 4; k++) {
+              const nx = ((k * 64 + layer * 29) % w);
+              const t = (nx / w) * Math.PI * 2;
+              const ny = baseY + Math.sin(t * 3 + phase) * 5.2 + Math.cos(t * 5 - phase * 0.7) * 2.4;
+              g.fillStyle = 'rgba(255, 248, 214, 0.55)';
+              g.beginPath();
+              g.ellipse(nx, ny, 6, 1.4, 0, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
+          return c;
+        }
+
+        // Initialize all static offscreen textures & bloom sprites ONCE at startup
+        const ASSETS = {
+          grainTile: bakeFilmGrainTile(),
+          brushedMetalTile: bakeBrushedMetalTile(),
+          concreteTrackTile: bakeConcreteTrackTile(),
+          barrierWearTile: bakeBarrierWearTile(),
+          mistPuff: bakeMistPuff(),
+          causticTile: bakeCausticTile(),
+          sunBloom: bakeRadialGlow(256, [
+            [0.0, 'rgba(255, 244, 210, 0.85)'],
+            [0.16, 'rgba(252, 206, 132, 0.54)'],
+            [0.38, 'rgba(232, 136, 74, 0.24)'],
+            [0.70, 'rgba(186, 86, 68, 0.07)'],
+            [1.0, 'rgba(186, 86, 68, 0)'],
+          ]),
+          goldBloom: bakeRadialGlow(128, [
+            [0.0, 'rgba(255, 248, 218, 0.92)'],
+            [0.24, 'rgba(252, 208, 108, 0.48)'],
+            [0.58, 'rgba(240, 148, 48, 0.16)'],
+            [1.0, 'rgba(240, 148, 48, 0)'],
+          ]),
+          cyanBloom: bakeRadialGlow(96, [
+            [0.0, 'rgba(220, 255, 255, 0.95)'],
+            [0.22, 'rgba(84, 224, 255, 0.58)'],
+            [0.55, 'rgba(28, 152, 224, 0.18)'],
+            [1.0, 'rgba(28, 152, 224, 0)'],
+          ]),
+          amberBloom: bakeRadialGlow(96, [
+            [0.0, 'rgba(255, 232, 180, 0.92)'],
+            [0.28, 'rgba(255, 148, 42, 0.48)'],
+            [0.64, 'rgba(224, 90, 24, 0.14)'],
+            [1.0, 'rgba(224, 90, 24, 0)'],
+          ]),
+          brushedMetalPattern: null,
+          concreteTrackPattern: null,
+          barrierWearPattern: null,
+          vignetteCanvas: null,
+        };
+
+        ASSETS.brushedMetalPattern = ctx.createPattern(ASSETS.brushedMetalTile, 'repeat');
+        ASSETS.concreteTrackPattern = ctx.createPattern(ASSETS.concreteTrackTile, 'repeat');
+        ASSETS.barrierWearPattern = ctx.createPattern(ASSETS.barrierWearTile, 'repeat');
+
+        // ===================================================================
+        // 5. Viewport & Logical Coordinate System
+        // ===================================================================
+        const view = {
+          cssW: window.innerWidth,
+          cssH: window.innerHeight,
+          dpr: 1,
+          scale: 1,
+          worldW: 960,
+          worldH: 540,
+          groundY: 416,
+          roverX: 170,
+        };
+
+        function bakeVignette() {
+          const w = Math.max(1, Math.round(view.cssW));
+          const h = Math.max(1, Math.round(view.cssH));
+          const { canvas: c, ctx: g } = makeOffscreen(w, h);
+          const cx = w * 0.52;
+          const cy = h * 0.50;
+          const outerR = Math.hypot(w, h) * 0.62;
+          const vig = g.createRadialGradient(cx, cy, outerR * 0.34, cx, cy, outerR);
+          vig.addColorStop(0.0, 'rgba(8, 12, 30, 0)');
+          vig.addColorStop(0.68, 'rgba(8, 12, 32, 0.14)');
+          vig.addColorStop(1.0, 'rgba(6, 9, 24, 0.44)');
+          g.fillStyle = vig;
+          g.fillRect(0, 0, w, h);
+          ASSETS.vignetteCanvas = c;
+        }
+
+        function resizeCanvas() {
+          view.cssW = Math.max(320, window.innerWidth);
+          view.cssH = Math.max(320, window.innerHeight);
+          view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+          canvas.width = Math.round(view.cssW * view.dpr);
+          canvas.height = Math.round(view.cssH * view.dpr);
+
+          // Maintain generous horizontal sightline across phones and widescreens
+          const isPortrait = view.cssW / view.cssH < 0.85;
+          const targetScale = Math.min(view.cssW / (isPortrait ? 700 : 880), view.cssH / 520);
+          view.scale = Math.max(0.42, Math.min(targetScale, view.cssH / 460));
+          view.worldW = view.cssW / view.scale;
+          view.worldH = view.cssH / view.scale;
+
+          const groundRatio = isPortrait ? 0.68 : 0.775;
+          view.groundY = view.worldH * groundRatio;
+          view.roverX = Math.max(92, Math.min(200, view.worldW * (isPortrait ? 0.22 : 0.20)));
+
+          if (rover && (rover.grounded || rover.y > view.groundY)) {
+            rover.y = view.groundY;
+          }
+
+          bakeVignette();
+        }
+
+        // ===================================================================
+        // 6. Game State & World Entities
+        // ===================================================================
+        let gameState = STATE.START;
+        let bestScore = Math.max(0, parseInt(readStorage(STORAGE_KEY_BEST, '0'), 10) || 0);
+        let distanceScore = 0;
+        let bonusScore = 0;
+        let cellsCollected = 0;
+        let speed = PHYSICS.BASE_SPEED;
+        let scrollDistance = 0;
+        let elapsedTime = 0;
+        let runTime = 0;
+        let comboCount = 0;
+        let comboTimer = 0;
+        let sunriseProgress = 0;    // 0 = crisp early dawn, 1 = golden morning
+
+        // Subtle film grain jitter tracker (updates every 2nd frame for cinema cadence)
+        let grainFrame = 0;
+        let grainOffsetX = 0;
+        let grainOffsetY = 0;
+
+        // Camera juice
+        let shakeTime = 0;
+        let shakeMag = 0;
+        let hitstopTimer = 0;
+
+        // Input tracking
+        let jumpHeld = false;
+        let lastDisplayedScore = -1;
+        let lastDisplayedSpeed = '';
+
+        // Player rover entity (y = bottom wheel contact line)
+        const rover = {
+          x: view.roverX,
+          y: view.groundY,
+          w: 72,
+          h: 44,
+          vy: 0,
+          grounded: true,
+          jumpsUsed: 0,
+          coyoteTimer: 0,
+          bufferTimer: 0,
+          wheelAngle: 0,
+          pitch: 0,
+          squashX: 1,
+          squashY: 1,
+          thrusterFlash: 0,
+          suspensionBob: 0,
+          damaged: false,
+        };
+
+        // Dynamic entity pools
+        let obstacles = [];
+        let solarCells = [];
+        let particles = [];
+        let rings = [];
+        let popups = [];
+        let speedLines = [];
+
+        // Spawn timers/trackers
+        let nextObstacleDist = 520;
+        let lastObstacleType = 'barrier';
+        let dustTimer = 0;
+
+        // Deterministic decorative scenery seeded once
+        const stars = Array.from({ length: 48 }, (_, i) => ({
+          nx: ((i * 73.13 + 17) % 100) / 100,
+          ny: ((i * 41.7 + 11) % 100) / 100 * 0.45,
+          r: 0.7 + ((i * 19) % 10) * 0.14,
+          phase: i * 1.37,
+        }));
+
+        const clouds = Array.from({ length: 7 }, (_, i) => ({
+          nx: ((i * 19.4 + 4) % 115) / 100,
+          ny: 0.13 + ((i * 23) % 100) / 100 * 0.34,
+          w: 120 + (i % 3) * 62,
+          h: 24 + (i % 2) * 14,
+          speedFactor: 0.024 + (i % 3) * 0.011,
+        }));
+
+        const mistBanks = Array.from({ length: 8 }, (_, i) => ({
+          offset: i * 240 + ((i * 53) % 80),
+          w: 220 + (i % 3) * 90,
+          h: 48 + (i % 2) * 20,
+          layer: i % 2, // 0 = far valley, 1 = near ridge
+          speedMult: i % 2 === 0 ? 0.09 : 0.21,
+          yOff: i % 2 === 0 ? 28 : 10,
+        }));
+
+        const windmills = Array.from({ length: 6 }, (_, i) => ({
+          offset: i * 310 + ((i * 73) % 90),
+          h: 46 + (i % 3) * 18,
+          phase: i * 0.9,
+        }));
+
+        // Repeating dawn-dew / rainwater puddles embedded along the futuristic track
+        const PUDDLE_SPAN = 1120;
+        const trackPuddles = [
+          { offset: 90,  w: 176, yOff: 2,  h: 11 },
+          { offset: 410, w: 132, yOff: 5,  h: 9  },
+          { offset: 690, w: 204, yOff: 1.5, h: 12 },
+          { offset: 960, w: 118, yOff: 6,  h: 8  },
+        ];
+
+        hudBestEl.textContent = String(bestScore);
+
+        // ===================================================================
+        // 7. State Transitions & Reset Logic
+        // ===================================================================
+        function resetWorld() {
+          distanceScore = 0;
+          bonusScore = 0;
+          cellsCollected = 0;
+          speed = PHYSICS.BASE_SPEED;
+          runTime = 0;
+          comboCount = 0;
+          comboTimer = 0;
+          sunriseProgress = 0;
+          shakeTime = 0;
+          shakeMag = 0;
+          hitstopTimer = 0;
+          jumpHeld = false;
+          dustTimer = 0;
+
+          rover.x = view.roverX;
+          rover.y = view.groundY;
+          rover.vy = 0;
+          rover.grounded = true;
+          rover.jumpsUsed = 0;
+          rover.coyoteTimer = PHYSICS.COYOTE_TIME;
+          rover.bufferTimer = 0;
+          rover.pitch = 0;
+          rover.squashX = 1;
+          rover.squashY = 1;
+          rover.thrusterFlash = 0;
+          rover.suspensionBob = 0;
+          rover.damaged = false;
+
+          obstacles = [];
+          solarCells = [];
+          particles = [];
+          rings = [];
+          popups = [];
+          speedLines = [];
+
+          // Seed a welcoming opening arc of solar cells before the first barrier
+          const openingX = view.roverX + 360;
+          for (let i = 0; i < 3; i++) {
+            solarCells.push({
+              x: openingX + i * 56,
+              baseY: view.groundY - 46,
+              y: view.groundY - 46,
+              r: 13,
+              phase: i * 0.7,
+              collected: false,
+            });
+          }
+
+          nextObstacleDist = view.worldW + 220;
+          lastObstacleType = 'barrier';
+
+          updateHUD(true);
+        }
+
+        function startGame() {
+          sfx.unlock();
+          sfx.playStart();
+          resetWorld();
+          gameState = STATE.PLAYING;
+          startOverlay.classList.add('hidden');
+          gameoverOverlay.classList.add('hidden');
+        }
+
+        function triggerGameOver() {
+          if (gameState !== STATE.PLAYING) return;
+          gameState = STATE.GAME_OVER;
+          rover.damaged = true;
+          sfx.playCrash();
+
+          // Subtle impact feedback
+          hitstopTimer = prefersReducedMotion ? 0 : 0.055;
+          shakeTime = prefersReducedMotion ? 0 : 0.28;
+          shakeMag = prefersReducedMotion ? 0 : 9;
+
+          // Titanium & amber impact sparks
+          const cx = rover.x + 18;
+          const cy = rover.y - 20;
+          for (let i = 0; i < 22; i++) {
+            const angle = -Math.PI * 0.15 - Math.random() * Math.PI * 0.85;
+            const spd = 110 + Math.random() * 290;
+            particles.push({
+              x: cx,
+              y: cy,
+              vx: Math.cos(angle) * spd,
+              vy: Math.sin(angle) * spd - 60,
+              size: 2.4 + Math.random() * 3.6,
+              life: 0,
+              maxLife: 0.45 + Math.random() * 0.4,
+              color: i % 4 === 0 ? '#90eeff' : i % 3 === 0 ? '#fad98d' : i % 2 === 0 ? '#ee8642' : '#d8dce8',
+              kind: 'spark',
+            });
+          }
+
+          const finalScore = getTotalScore();
+          const isNewBest = finalScore > bestScore;
+          if (isNewBest) {
+            bestScore = finalScore;
+            writeStorage(STORAGE_KEY_BEST, String(bestScore));
+          }
+
+          hudBestEl.textContent = String(bestScore);
+          finalScoreEl.textContent = String(finalScore);
+          finalBestEl.textContent = String(bestScore);
+          finalCellsEl.textContent = String(cellsCollected);
+
+          gameoverTitleEl.textContent = isNewBest ? 'New Best Score' : 'Run Complete';
+          gameoverNoteEl.textContent = isNewBest
+            ? 'You set a new personal record on the sunrise track.'
+            : finalScore === 0
+              ? 'Tap or press Space early to clear oncoming barriers.'
+              : '';
+
+          // Brief pause so the collision sparks register cleanly before the panel appears
+          window.setTimeout(() => {
+            if (gameState === STATE.GAME_OVER) {
+              gameoverOverlay.classList.remove('hidden');
+              restartBtn.focus({ preventScroll: true });
+            }
+          }, prefersReducedMotion ? 120 : 280);
+        }
+
+        function getTotalScore() {
+          return Math.floor(distanceScore) + bonusScore;
+        }
+
+        function updateHUD(force = false) {
+          const total = getTotalScore();
+          if (force || total !== lastDisplayedScore) {
+            hudScoreEl.textContent = String(total);
+            lastDisplayedScore = total;
+          }
+          const mult = (speed / PHYSICS.BASE_SPEED).toFixed(1) + 'x';
+          if (force || mult !== lastDisplayedSpeed) {
+            hudSpeedEl.textContent = mult;
+            lastDisplayedSpeed = mult;
+          }
+        }
+
+        function popScoreHUD() {
+          hudScoreEl.classList.remove('pop');
+          // Trigger reflow so rapid cell chains restart the micro-pop cleanly
+          void hudScoreEl.offsetWidth;
+          hudScoreEl.classList.add('pop');
+        }
+
+        // ===================================================================
+        // 8. Jump & Double-Jump Controls
+        // ===================================================================
+        function performFirstJump() {
+          rover.vy = PHYSICS.JUMP_VEL;
+          rover.grounded = false;
+          rover.jumpsUsed = 1;
+          rover.coyoteTimer = 0;
+          rover.bufferTimer = 0;
+          rover.squashX = 0.88;
+          rover.squashY = 1.15;
+          sfx.playJump();
+
+          // Backlit warm translucent dust puff on launch
+          for (let i = 0; i < 8; i++) {
+            particles.push({
+              x: rover.x - 18 + Math.random() * 32,
+              y: view.groundY - 2,
+              vx: -speed * 0.25 - Math.random() * 75,
+              vy: -28 - Math.random() * 78,
+              size: 4 + Math.random() * 5,
+              life: 0,
+              maxLife: 0.34 + Math.random() * 0.22,
+              color: '#fad98d',
+              kind: 'dust',
+            });
+          }
+        }
+
+        function performDoubleJump() {
+          rover.vy = PHYSICS.DOUBLE_JUMP_VEL;
+          rover.jumpsUsed = 2;
+          rover.bufferTimer = 0;
+          rover.squashX = 0.84;
+          rover.squashY = 1.2;
+          rover.thrusterFlash = 1.0;
+          sfx.playDoubleJump();
+
+          // Expanding cyan-gold thruster shock ring below chassis
+          rings.push({
+            x: rover.x - 6,
+            y: rover.y - 6,
+            rx: 8,
+            ry: 3,
+            maxRx: 50,
+            life: 0,
+            maxLife: 0.30,
+            color: 'rgba(138, 236, 255, 0.92)',
+            isThruster: true,
+          });
+
+          // Crisp cyan-gold plasma thruster burst particles
+          for (let i = 0; i < 14; i++) {
+            particles.push({
+              x: rover.x - 12 + (Math.random() - 0.5) * 28,
+              y: rover.y - 8,
+              vx: -speed * 0.18 + (Math.random() - 0.5) * 105,
+              vy: 90 + Math.random() * 155,
+              size: 2.2 + Math.random() * 3.0,
+              life: 0,
+              maxLife: 0.28 + Math.random() * 0.20,
+              color: i % 3 === 0 ? '#9ef2ff' : i % 2 === 0 ? '#fff2c2' : '#f2a248',
+              kind: i % 3 === 0 ? 'cyan' : 'spark',
+            });
+          }
+        }
+
+        function requestJump() {
+          sfx.unlock();
+
+          if (gameState !== STATE.PLAYING) return;
+
+          if (rover.grounded || rover.coyoteTimer > 0) {
+            performFirstJump();
+          } else if (rover.jumpsUsed < 2) {
+            performDoubleJump();
+          } else {
+            // Buffer input so tapping slightly before landing fires immediately on touchdown
+            rover.bufferTimer = PHYSICS.JUMP_BUFFER_TIME;
+          }
+        }
+
+        // Input event bindings
+        window.addEventListener('keydown', (e) => {
+          // Allow keyboard users to toggle the mute button naturally with Space/Enter
+          if (document.activeElement === muteBtn && (e.code === 'Space' || e.code === 'Enter')) {
+            return;
+          }
+
+          const isJumpKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
+          const isStartKey = e.code === 'Space' || e.code === 'Enter';
+
+          if (isJumpKey && !e.repeat) {
+            e.preventDefault();
+            if (gameState === STATE.START) {
+              startGame();
+              return;
+            }
+            if (gameState === STATE.GAME_OVER && !gameoverOverlay.classList.contains('hidden')) {
+              startGame();
+              return;
+            }
+            jumpHeld = true;
+            requestJump();
+          } else if (e.code === 'Enter' && !e.repeat) {
+            if (gameState === STATE.START || (gameState === STATE.GAME_OVER && !gameoverOverlay.classList.contains('hidden'))) {
+              e.preventDefault();
+              startGame();
+            }
+          } else if (e.code === 'KeyR' && !e.repeat && gameState === STATE.GAME_OVER) {
+            e.preventDefault();
+            startGame();
+          } else if (e.code === 'KeyM' && !e.repeat) {
+            sfx.toggleMute();
+            syncMuteUI();
+          }
+
+          if (isStartKey) {
+            if (e.target === document.body || e.target === canvas) {
+              e.preventDefault();
+            }
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            jumpHeld = false;
+          }
+        });
+
+        // Fast zero-delay pointer input on canvas (works uniformly for touch & mouse)
+        canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          e.preventDefault();
+          jumpHeld = true;
+          requestJump();
+        });
+
+        window.addEventListener('pointerup', () => {
+          jumpHeld = false;
+        });
+
+        window.addEventListener('pointercancel', () => {
+          jumpHeld = false;
+        });
+
+        startBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          startGame();
+        });
+
+        restartBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          startGame();
+        });
+
+        muteBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          sfx.unlock();
+          sfx.toggleMute();
+          syncMuteUI();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // ===================================================================
+        // 9. Procedural Fair Obstacle & Solar Cell Spawner
+        // ===================================================================
+        function spawnObstacleWave() {
+          const difficulty = Math.min(1, (speed - PHYSICS.BASE_SPEED) / (PHYSICS.MAX_SPEED - PHYSICS.BASE_SPEED));
+          const roll = Math.random();
+          let type = 'barrier';
+
+          if (runTime < 4.5) {
+            type = roll < 0.7 ? 'barrier' : 'twin';
+          } else if (roll < 0.34) {
+            type = 'barrier';
+          } else if (roll < 0.62) {
+            type = 'twin';
+          } else if (roll < 0.84 - difficulty * 0.04) {
+            type = 'pylon';
+          } else {
+            type = 'hover';
+          }
+
+          if (type === 'pylon' && lastObstacleType === 'pylon' && difficulty < 0.45) {
+            type = 'barrier';
+          }
+
+          let w = 44;
+          let h = 54;
+          let floatY = 0;
+
+          switch (type) {
+            case 'barrier':
+              w = 44;
+              h = 54;
+              break;
+            case 'twin':
+              w = 74;
+              h = 46;
+              break;
+            case 'pylon':
+              w = 38;
+              h = 80;
+              break;
+            case 'hover':
+              w = 54;
+              h = 30;
+              floatY = 44;
+              break;
+          }
+
+          const spawnX = view.worldW + 90;
+          const obstacle = {
+            type,
+            x: spawnX,
+            w,
+            h,
+            floatY,
+            y: view.groundY - floatY - h,
+            beaconPhase: Math.random() * Math.PI * 2,
+          };
+          obstacles.push(obstacle);
+
+          const cellRoll = Math.random();
+          const obstacleTop = view.groundY - floatY - h;
+
+          if (cellRoll < 0.52) {
+            const count = 3;
+            const spread = type === 'twin' ? 62 : 52;
+            const peakClear = type === 'pylon' || type === 'hover' ? 62 : 56;
+            const center = spawnX + w * 0.5;
+            for (let i = 0; i < count; i++) {
+              const t = i - (count - 1) / 2;
+              const cy = obstacleTop - peakClear + Math.abs(t) * 18;
+              solarCells.push({
+                x: center + t * spread,
+                baseY: Math.max(76, cy),
+                y: cy,
+                r: 13,
+                phase: i * 0.55 + Math.random(),
+                collected: false,
+              });
+            }
+          }
+
+          const minGapSec = 0.64 + (h + floatY > 72 ? 0.14 : 0) + (type === 'twin' ? 0.08 : 0);
+          const varianceSec = (0.18 + Math.random() * 0.58) * (1 - difficulty * 0.25);
+          const gapPx = speed * (minGapSec + varianceSec);
+
+          if (gapPx > 330 && Math.random() < 0.72) {
+            const isHighBonus = runTime > 5 && Math.random() < 0.42;
+            const lineCount = isHighBonus ? 3 : Math.min(4, Math.floor((gapPx - 180) / 58));
+            const spacing = 54;
+            const lineWidth = (lineCount - 1) * spacing;
+            const lineStart = spawnX + w + (gapPx - lineWidth) * 0.5;
+            const lineY = isHighBonus ? view.groundY - 156 : view.groundY - 44;
+
+            for (let i = 0; i < lineCount; i++) {
+              solarCells.push({
+                x: lineStart + i * spacing,
+                baseY: lineY,
+                y: lineY,
+                r: isHighBonus ? 14 : 13,
+                phase: i * 0.6 + Math.random(),
+                collected: false,
+              });
+            }
+          }
+
+          nextObstacleDist = w + gapPx;
+          lastObstacleType = type;
+        }
+
+        // ===================================================================
+        // 10. Simulation Update Step
+        // ===================================================================
+        function spawnSolarCollectFX(x, y, value) {
+          rings.push({
+            x,
+            y,
+            rx: 10,
+            ry: 10,
+            maxRx: 46,
+            life: 0,
+            maxLife: 0.34,
+            color: 'rgba(255, 224, 134, 0.94)',
+            isThruster: false,
+          });
+
+          const count = prefersReducedMotion ? 6 : 14;
+          for (let i = 0; i < count; i++) {
+            const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+            const spd = 65 + Math.random() * 150;
+            particles.push({
+              x,
+              y,
+              vx: Math.cos(ang) * spd - speed * 0.12,
+              vy: Math.sin(ang) * spd - 35,
+              size: 2.3 + Math.random() * 3.2,
+              life: 0,
+              maxLife: 0.40 + Math.random() * 0.30,
+              color: i % 3 === 0 ? '#fff9db' : i % 2 === 0 ? '#fad98d' : '#f29e44',
+              kind: 'gold',
+            });
+          }
+
+          popups.push({
+            x,
+            y: y - 14,
+            text: '+' + value,
+            life: 0,
+            maxLife: 0.72,
+          });
+        }
+
+        function update(dt) {
+          elapsedTime += dt;
+
+          // Subtle film grain offset updates every other frame
+          if (!prefersReducedMotion) {
+            grainFrame += 1;
+            if (grainFrame % 2 === 0) {
+              grainOffsetX = Math.floor(Math.random() * 256);
+              grainOffsetY = Math.floor(Math.random() * 256);
+            }
+          }
+
+          if (hitstopTimer > 0) {
+            hitstopTimer = Math.max(0, hitstopTimer - dt);
+            return;
+          }
+
+          if (shakeTime > 0) {
+            shakeTime = Math.max(0, shakeTime - dt);
+          }
+
+          const activeScrollSpeed = gameState === STATE.PLAYING ? speed : 220;
+
+          if (gameState === STATE.PLAYING) {
+            runTime += dt;
+            scrollDistance += speed * dt;
+            distanceScore += (speed * dt) / 14;
+            speed = Math.min(PHYSICS.MAX_SPEED, speed + PHYSICS.PASSIVE_ACCEL * dt);
+            sunriseProgress = Math.min(1, sunriseProgress + dt * 0.012);
+
+            if (comboTimer > 0) {
+              comboTimer = Math.max(0, comboTimer - dt);
+              if (comboTimer === 0) comboCount = 0;
+            }
+          } else if (gameState === STATE.START) {
+            scrollDistance += activeScrollSpeed * dt;
+          }
+
+          rover.x = view.roverX;
+
+          if (gameState === STATE.PLAYING) {
+            rover.wheelAngle += (speed * dt) / 14;
+
+            if (rover.grounded) {
+              rover.coyoteTimer = PHYSICS.COYOTE_TIME;
+              rover.suspensionBob = Math.sin(elapsedTime * 22) * 0.9;
+            } else {
+              rover.coyoteTimer = Math.max(0, rover.coyoteTimer - dt);
+              rover.suspensionBob = 0;
+            }
+
+            if (rover.bufferTimer > 0) {
+              rover.bufferTimer = Math.max(0, rover.bufferTimer - dt);
+            }
+
+            if (!rover.grounded) {
+              const gravMult = rover.vy < 0 && !jumpHeld ? PHYSICS.FALL_CUT_MULT : 1.0;
+              rover.vy += PHYSICS.GRAVITY * gravMult * dt;
+              rover.y += rover.vy * dt;
+
+              if (rover.y >= view.groundY) {
+                rover.y = view.groundY;
+                const impactVel = rover.vy;
+                rover.vy = 0;
+                rover.grounded = true;
+                rover.jumpsUsed = 0;
+
+                if (impactVel > 180) {
+                  rover.squashX = 1.12;
+                  rover.squashY = 0.89;
+                  sfx.playLand();
+                  // Ground touchdown backlit dust plume
+                  for (let i = 0; i < 6; i++) {
+                    particles.push({
+                      x: rover.x - 16 + Math.random() * 38,
+                      y: view.groundY - 1,
+                      vx: -speed * 0.16 + (Math.random() - 0.5) * 90,
+                      vy: -18 - Math.random() * 44,
+                      size: 4 + Math.random() * 5,
+                      life: 0,
+                      maxLife: 0.30 + Math.random() * 0.18,
+                      color: '#fad98d',
+                      kind: 'dust',
+                    });
+                  }
+                }
+
+                if (rover.bufferTimer > 0) {
+                  performFirstJump();
+                }
+              }
+            }
+
+            const targetPitch = rover.grounded
+              ? 0
+              : Math.max(-0.26, Math.min(0.24, rover.vy * 0.00036));
+            rover.pitch += (targetPitch - rover.pitch) * Math.min(1, dt * 14);
+
+            // Rolling wheel dust puffs with warm sunrise backlighting
+            if (rover.grounded) {
+              dustTimer -= dt;
+              if (dustTimer <= 0) {
+                dustTimer = 0.055 + Math.random() * 0.04;
+                particles.push({
+                  x: rover.x - 24,
+                  y: view.groundY - 2,
+                  vx: -speed * 0.24 - Math.random() * 48,
+                  vy: -14 - Math.random() * 28,
+                  size: 3.6 + Math.random() * 4.2,
+                  life: 0,
+                  maxLife: 0.32 + Math.random() * 0.18,
+                  color: '#fad98d',
+                  kind: 'dust',
+                });
+              }
+            }
+
+            if (!prefersReducedMotion && speed > 445 && Math.random() < (speed - 430) * 0.00085) {
+              speedLines.push({
+                x: view.worldW + 60,
+                y: 40 + Math.random() * (view.groundY - 70),
+                len: 42 + Math.random() * 75,
+                alpha: 0.07 + Math.random() * 0.12,
+              });
+            }
+
+            nextObstacleDist -= speed * dt;
+            if (nextObstacleDist <= 0) {
+              spawnObstacleWave();
+            }
+
+            // Forgiving rover hitbox (exact same dimensions & clearance)
+            const rLeft = rover.x - 24;
+            const rRight = rover.x + 26;
+            const rTop = rover.y - 38;
+            const rBottom = rover.y - 3;
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+              const ob = obstacles[i];
+              ob.x -= speed * dt;
+              ob.beaconPhase += dt * 5.2;
+
+              if (ob.type === 'hover') {
+                ob.y = view.groundY - ob.floatY - ob.h + Math.sin(elapsedTime * 3.8 + ob.beaconPhase) * 4;
+              } else {
+                ob.y = view.groundY - ob.h;
+              }
+
+              const padX = ob.type === 'pylon' ? 8 : 7;
+              const padTop = ob.type === 'hover' ? 5 : 7;
+              const oLeft = ob.x + padX;
+              const oRight = ob.x + ob.w - padX;
+              const oTop = ob.y + padTop;
+              const oBottom = ob.y + ob.h - 2;
+
+              if (rRight > oLeft && rLeft < oRight && rBottom > oTop && rTop < oBottom) {
+                triggerGameOver();
+                break;
+              }
+
+              if (ob.x + ob.w < -80) {
+                obstacles.splice(i, 1);
+              }
+            }
+
+            const roverCenterX = rover.x + 2;
+            const roverCenterY = rover.y - 22;
+
+            for (let i = solarCells.length - 1; i >= 0; i--) {
+              const cell = solarCells[i];
+              cell.x -= speed * dt;
+              cell.y = cell.baseY + Math.sin(elapsedTime * 3.8 + cell.phase) * 5;
+
+              const dx = cell.x - roverCenterX;
+              const dy = cell.y - roverCenterY;
+              const pickupRadius = 40;
+              if (dx * dx + dy * dy <= pickupRadius * pickupRadius) {
+                cell.collected = true;
+                cellsCollected += 1;
+                bonusScore += CELL_SCORE;
+                comboCount += 1;
+                comboTimer = PHYSICS.COMBO_WINDOW;
+
+                speed = Math.min(PHYSICS.MAX_SPEED, speed + PHYSICS.CELL_SPEED_BOOST);
+                sunriseProgress = Math.min(1, sunriseProgress + 0.025);
+
+                sfx.playCell(comboCount - 1);
+                spawnSolarCollectFX(cell.x, cell.y, CELL_SCORE);
+                popScoreHUD();
+
+                solarCells.splice(i, 1);
+                continue;
+              }
+
+              if (cell.x < -60) {
+                solarCells.splice(i, 1);
+              }
+            }
+
+            updateHUD(false);
+          } else if (gameState === STATE.START) {
+            rover.wheelAngle += (activeScrollSpeed * dt) / 14;
+            rover.y = view.groundY;
+            rover.suspensionBob = Math.sin(elapsedTime * 11) * 1.1;
+
+            // Gentle sunlit cruise dust in attract mode
+            dustTimer -= dt;
+            if (dustTimer <= 0) {
+              dustTimer = 0.09;
+              particles.push({
+                x: rover.x - 24,
+                y: view.groundY - 2,
+                vx: -95 - Math.random() * 25,
+                vy: -12 - Math.random() * 18,
+                size: 3.4 + Math.random() * 3.6,
+                life: 0,
+                maxLife: 0.36 + Math.random() * 0.16,
+                color: '#fad98d',
+                kind: 'dust',
+              });
+            }
+          }
+
+          rover.squashX += (1 - rover.squashX) * Math.min(1, dt * 16);
+          rover.squashY += (1 - rover.squashY) * Math.min(1, dt * 16);
+          rover.thrusterFlash = Math.max(0, rover.thrusterFlash - dt * 4.8);
+
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life += dt;
+            if (p.life >= p.maxLife) {
+              particles.splice(i, 1);
+              continue;
+            }
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            if (p.kind === 'gold') {
+              p.vy -= 42 * dt;
+              p.vx *= 0.96;
+            } else if (p.kind === 'spark' || p.kind === 'cyan') {
+              p.vy += 650 * dt;
+            } else {
+              // Dust expands gently and drifts upward into sunlight
+              p.vy -= 22 * dt;
+              p.size += 8.5 * dt;
+            }
+          }
+
+          for (let i = rings.length - 1; i >= 0; i--) {
+            const r = rings[i];
+            r.life += dt;
+            if (r.life >= r.maxLife) {
+              rings.splice(i, 1);
+              continue;
+            }
+            const t = r.life / r.maxLife;
+            const ease = 1 - Math.pow(1 - t, 3);
+            r.rx = 8 + (r.maxRx - 8) * ease;
+            r.ry = r.isThruster ? 3 + 12 * ease : r.rx;
+          }
+
+          for (let i = popups.length - 1; i >= 0; i--) {
+            const pop = popups[i];
+            pop.life += dt;
+            if (pop.life >= pop.maxLife) {
+              popups.splice(i, 1);
+              continue;
+            }
+            pop.y -= 42 * dt;
+          }
+
+          for (let i = speedLines.length - 1; i >= 0; i--) {
+            const sl = speedLines[i];
+            sl.x -= (speed * 1.45) * dt;
+            if (sl.x + sl.len < -20) {
+              speedLines.splice(i, 1);
+            }
+          }
+        }
+
+        // ===================================================================
+        // 11. Photorealistic-Inspired Cinematic 2.5D Rendering Pipeline
+        // ===================================================================
+        function getSunPosition(w, groundY) {
+          return {
+            x: w * 0.70,
+            y: groundY - 22 - sunriseProgress * 66,
+            r: Math.max(46, Math.min(76, w * 0.068)),
+          };
+        }
+
+        // Dynamic directional shadow skew away from the low rising sun (sun is right -> shadows stretch left)
+        function getShadowVector(objX, sunX) {
+          const distRatio = Math.max(-0.55, Math.min(1.65, (sunX - objX) / Math.max(360, sunX)));
+          return {
+            dirX: -0.78 - distRatio * 0.55,
+            scaleLen: 1.0 + distRatio * 0.35,
+          };
+        }
+
+        // --- Layer 1: ACES-Graded Dawn Sky, Stars, Sun & Clouds ---
+        function drawSkyAndSun(w, groundY, sun) {
+          const p = sunriseProgress;
+          // Filmic shadow-to-highlight roll-off: deep cool dawn indigo -> rose-plum -> warm amber -> soft gold
+          const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+          sky.addColorStop(0.0, lerpColor('#0b1028', '#151e45', p));
+          sky.addColorStop(0.28, lerpColor('#1d2450', '#313466', p));
+          sky.addColorStop(0.54, lerpColor('#5c3d62', '#8e5166', p));
+          sky.addColorStop(0.76, lerpColor('#cf6f43', '#e68c48', p));
+          sky.addColorStop(0.92, lerpColor('#efa95d', '#f7be72', p));
+          sky.addColorStop(1.0, lerpColor('#f8da91', '#fde8b0', p));
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, groundY + 14);
+
+          // Delicate upper-sky morning stars fading cleanly toward the horizon
+          const starAlphaScale = Math.max(0.16, 1 - p * 0.72);
+          for (const st of stars) {
+            const twinkle = prefersReducedMotion ? 1 : 0.72 + 0.28 * Math.sin(elapsedTime * 1.8 + st.phase);
+            const alpha = (0.24 + 0.52 * (1 - st.ny * 2.0)) * twinkle * starAlphaScale;
+            if (alpha <= 0.02) continue;
+            ctx.fillStyle = `rgba(255, 244, 214, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(st.nx * w, st.ny * groundY, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Emissive additive multi-pass atmospheric corona using pre-baked bloom sprite
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const bSize1 = sun.r * 9.5;
+          ctx.globalAlpha = 0.58;
+          ctx.drawImage(ASSETS.sunBloom, sun.x - bSize1 * 0.5, sun.y - bSize1 * 0.5, bSize1, bSize1);
+          const bSize2 = sun.r * 4.8;
+          ctx.globalAlpha = 0.65;
+          ctx.drawImage(ASSETS.sunBloom, sun.x - bSize2 * 0.5, sun.y - bSize2 * 0.5, bSize2, bSize2);
+
+          // Subtle cinematic horizontal anamorphic sun glint streak
+          const streakGrad = ctx.createLinearGradient(sun.x - sun.r * 5.2, sun.y, sun.x + sun.r * 5.2, sun.y);
+          streakGrad.addColorStop(0.0, 'rgba(255, 204, 128, 0)');
+          streakGrad.addColorStop(0.5, 'rgba(255, 238, 186, 0.22)');
+          streakGrad.addColorStop(1.0, 'rgba(255, 204, 128, 0)');
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = streakGrad;
+          ctx.fillRect(sun.x - sun.r * 5.2, sun.y - 3, sun.r * 10.4, 6);
+          ctx.restore();
+
+          // Filmic tone-mapped solar disk (soft ivory-cream highlight roll-off, no harsh clipped white)
+          const disk = ctx.createRadialGradient(sun.x, sun.y - sun.r * 0.14, sun.r * 0.08, sun.x, sun.y, sun.r);
+          disk.addColorStop(0.0, '#fff7e0');
+          disk.addColorStop(0.55, '#fde09a');
+          disk.addColorStop(0.88, '#f3ae59');
+          disk.addColorStop(1.0, '#e38a45');
+          ctx.fillStyle = disk;
+          ctx.beginPath();
+          ctx.arc(sun.x, sun.y, sun.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Sunlit dawn stratocumulus clouds with cool indigo tops & glowing subsurface amber undersides
+          for (const c of clouds) {
+            const travel = elapsedTime * 20 * c.speedFactor;
+            const cx = (((c.nx * (w + 300) - travel * 12) % (w + 300)) + (w + 300)) % (w + 300) - 150;
+            const cy = c.ny * groundY;
+            drawCloud(cx, cy, c.w, c.h, c.ny, sun.x);
+          }
+
+          // Horizon warm atmospheric scatter haze
+          const haze = ctx.createLinearGradient(0, groundY - 105, 0, groundY + 10);
+          haze.addColorStop(0, 'rgba(250, 214, 140, 0)');
+          haze.addColorStop(1, 'rgba(252, 218, 142, 0.30)');
+          ctx.fillStyle = haze;
+          ctx.fillRect(0, groundY - 105, w, 115);
+        }
+
+        function drawCloud(x, y, w, h, heightRatio, sunX) {
+          ctx.save();
+          // Distance from sun controls warm subsurface rim intensity
+          const prox = Math.max(0, 1 - Math.abs(x + w * 0.5 - sunX) / 480);
+          const topCol = heightRatio < 0.24 ? 'rgba(54, 48, 86, 0.52)' : 'rgba(116, 72, 88, 0.44)';
+          const botCol = `rgba(255, ${Math.round(196 + prox * 36)}, ${Math.round(126 + prox * 38)}, ${(0.28 + prox * 0.32).toFixed(3)})`;
+
+          const grad = ctx.createLinearGradient(x, y - h * 0.6, x, y + h * 0.55);
+          grad.addColorStop(0, topCol);
+          grad.addColorStop(0.75, 'rgba(182, 108, 96, 0.32)');
+          grad.addColorStop(1, botCol);
+          ctx.fillStyle = grad;
+
+          ctx.beginPath();
+          ctx.roundRect(x, y, w, h * 0.60, h * 0.35);
+          ctx.roundRect(x + w * 0.16, y - h * 0.36, w * 0.52, h * 0.64, h * 0.35);
+          ctx.roundRect(x + w * 0.48, y - h * 0.18, w * 0.36, h * 0.46, h * 0.3);
+          ctx.fill();
+
+          // Warm golden subsurface scattering rim hugging cloud base
+          ctx.strokeStyle = `rgba(255, 228, 166, ${(0.18 + prox * 0.32).toFixed(3)})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x + w * 0.08, y + h * 0.58);
+          ctx.lineTo(x + w * 0.90, y + h * 0.58);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // --- Layer 2: Volumetric Crepuscular God Rays Radiating From Sun ---
+        function drawCrepuscularRays(w, groundY, sun) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const rayCount = 6;
+          for (let i = 0; i < rayCount; i++) {
+            const drift = prefersReducedMotion ? 0 : Math.sin(elapsedTime * 0.28 + i * 1.3) * 0.05;
+            // Diagonal rays sweeping smoothly downward-left from the rising sun
+            const baseAngle = Math.PI * 0.62 + (i / (rayCount - 1)) * 0.72 + drift;
+            const spread = 0.042 + (i % 2) * 0.024;
+            const len = Math.max(w, groundY) * 1.15;
+            const pulse = prefersReducedMotion ? 1 : 0.72 + 0.28 * Math.sin(elapsedTime * 0.45 + i * 2.1);
+            const alpha = (0.042 + (i % 2) * 0.025) * pulse;
+
+            const x1 = sun.x + Math.cos(baseAngle - spread) * len;
+            const y1 = sun.y + Math.sin(baseAngle - spread) * len;
+            const x2 = sun.x + Math.cos(baseAngle + spread) * len;
+            const y2 = sun.y + Math.sin(baseAngle + spread) * len;
+
+            const rayGrad = ctx.createLinearGradient(sun.x, sun.y, (x1 + x2) * 0.5, (y1 + y2) * 0.5);
+            rayGrad.addColorStop(0.0, `rgba(255, 224, 152, ${(alpha * 1.45).toFixed(3)})`);
+            rayGrad.addColorStop(0.45, `rgba(250, 184, 108, ${(alpha * 0.72).toFixed(3)})`);
+            rayGrad.addColorStop(1.0, 'rgba(250, 160, 88, 0)');
+
+            ctx.fillStyle = rayGrad;
+            ctx.beginPath();
+            ctx.moveTo(sun.x, sun.y);
+            ctx.lineTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // --- Layer 3: 3 Parallax Misty Hill Layers, Distant Stream & Volumetric Fog ---
+        function drawMistBankLayer(w, groundY, targetLayer, sunX) {
+          const span = 1920;
+          for (const mb of mistBanks) {
+            if (mb.layer !== targetLayer) continue;
+            const offset = scrollDistance * mb.speedMult;
+            const x = (((mb.offset - offset) % span) + span) % span - 200;
+            if (x > w + 160) continue;
+            const y = groundY - mb.yOff - mb.h * 0.65;
+            const prox = Math.max(0.25, 1 - Math.abs(x + mb.w * 0.5 - sunX) / 560);
+            ctx.save();
+            ctx.globalAlpha = targetLayer === 0 ? 0.36 + prox * 0.28 : 0.28 + prox * 0.26;
+            ctx.drawImage(ASSETS.mistPuff, x, y, mb.w, mb.h);
+            ctx.restore();
+          }
+        }
+
+        function drawParallaxHillsAndStream(w, groundY, sun) {
+          // Far Hill Layer 1: Cool misty indigo-violet mountain ridge with atmospheric fade
+          const offset1 = scrollDistance * 0.06;
+          const hill1Grad = ctx.createLinearGradient(0, groundY - 170, 0, groundY);
+          hill1Grad.addColorStop(0.0, '#463f6b');
+          hill1Grad.addColorStop(0.65, '#3b355c');
+          hill1Grad.addColorStop(1.0, '#6a4e68'); // Aerial perspective warming near valley base
+          ctx.fillStyle = hill1Grad;
+          ctx.beginPath();
+          ctx.moveTo(0, groundY);
+          const step1 = 140;
+          const startIdx1 = Math.floor(offset1 / step1) - 1;
+          const count1 = Math.ceil(w / step1) + 4;
+          for (let i = 0; i <= count1; i++) {
+            const idx = startIdx1 + i;
+            const px = idx * step1 - offset1;
+            const peak = 58 + Math.abs(Math.sin(idx * 0.92 + 0.4)) * 78 + Math.abs(Math.cos(idx * 1.67)) * 32;
+            ctx.lineTo(px, groundY - peak);
+          }
+          ctx.lineTo(w, groundY);
+          ctx.closePath();
+          ctx.fill();
+
+          // Soft atmospheric mist ribbon dividing far & mid hills
+          const farMist = ctx.createLinearGradient(0, groundY - 82, 0, groundY - 14);
+          farMist.addColorStop(0, 'rgba(246, 186, 146, 0)');
+          farMist.addColorStop(0.7, 'rgba(248, 198, 152, 0.24)');
+          farMist.addColorStop(1, 'rgba(248, 198, 152, 0.34)');
+          ctx.fillStyle = farMist;
+          ctx.fillRect(0, groundY - 82, w, 68);
+          drawMistBankLayer(w, groundY, 0, sun.x);
+
+          // Mid-Far Hill Layer 2: Matte diffused slate-plum foothills
+          const offset2 = scrollDistance * 0.14;
+          const hill2Grad = ctx.createLinearGradient(0, groundY - 96, 0, groundY);
+          hill2Grad.addColorStop(0.0, '#322b4d');
+          hill2Grad.addColorStop(0.65, '#25213f');
+          hill2Grad.addColorStop(1.0, '#3c2d4a');
+          ctx.fillStyle = hill2Grad;
+          ctx.beginPath();
+          ctx.moveTo(0, groundY);
+          const step2 = 110;
+          const startIdx2 = Math.floor(offset2 / step2) - 1;
+          const count2 = Math.ceil(w / step2) + 4;
+          for (let i = 0; i <= count2; i++) {
+            const idx = startIdx2 + i;
+            const px = idx * step2 - offset2;
+            const ridge = 32 + Math.abs(Math.sin(idx * 0.68 + 2.1)) * 44 + (idx % 3 === 0 ? 14 : 0);
+            ctx.lineTo(px, groundY - ridge);
+          }
+          ctx.lineTo(w, groundY);
+          ctx.closePath();
+          ctx.fill();
+
+          // Distant sunlit valley stream strip tucked cleanly between mid hills & near viaduct!
+          const streamY = groundY - 22;
+          const streamH = 12;
+          const streamGrad = ctx.createLinearGradient(0, streamY, 0, streamY + streamH);
+          streamGrad.addColorStop(0.0, '#4f3b5c');
+          streamGrad.addColorStop(0.35, '#9d6658');
+          streamGrad.addColorStop(1.0, '#2a223e');
+          ctx.fillStyle = streamGrad;
+          ctx.fillRect(0, streamY, w, streamH);
+
+          // Inverted golden sunrise glitter column shimmering across the distant stream
+          const sunReflectW = 190;
+          const streamSun = ctx.createLinearGradient(sun.x - sunReflectW, streamY, sun.x + sunReflectW, streamY);
+          streamSun.addColorStop(0.0, 'rgba(255, 206, 128, 0)');
+          streamSun.addColorStop(0.5, 'rgba(255, 234, 168, 0.72)');
+          streamSun.addColorStop(1.0, 'rgba(255, 206, 128, 0)');
+          ctx.fillStyle = streamSun;
+          ctx.fillRect(sun.x - sunReflectW, streamY, sunReflectW * 2, streamH);
+
+          // Animated golden caustic shimmer ripples across distant valley stream
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, streamY, w, streamH);
+          ctx.clip();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.42;
+          const cScroll = (elapsedTime * 16 + scrollDistance * 0.14) % 256;
+          for (let x = -cScroll; x < w + 256; x += 256) {
+            ctx.drawImage(ASSETS.causticTile, x, streamY - 4, 256, 20);
+          }
+          ctx.restore();
+
+          // Subtle wind turbine silhouettes along the ridge with warm sunlit rim blades
+          const turbineSpan = 1860;
+          const tOffset = scrollDistance * 0.14;
+          for (const tm of windmills) {
+            const tx = (((tm.offset - tOffset) % turbineSpan) + turbineSpan) % turbineSpan - 120;
+            if (tx > w + 80) continue;
+            const baseY = groundY - 28;
+            const hubY = baseY - tm.h;
+
+            ctx.strokeStyle = 'rgba(22, 20, 42, 0.88)';
+            ctx.lineWidth = 2.1;
+            ctx.beginPath();
+            ctx.moveTo(tx, baseY);
+            ctx.lineTo(tx, hubY);
+            ctx.stroke();
+
+            // Faint sunlit rim along sun-facing side of mast
+            ctx.strokeStyle = 'rgba(255, 214, 144, 0.25)';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(tx + 1.2, baseY);
+            ctx.lineTo(tx + 1.2, hubY);
+            ctx.stroke();
+
+            const angle = elapsedTime * 1.15 + tm.phase;
+            ctx.strokeStyle = 'rgba(255, 224, 158, 0.40)';
+            ctx.lineWidth = 1.6;
+            for (let b = 0; b < 3; b++) {
+              const ba = angle + (Math.PI * 2 * b) / 3;
+              ctx.beginPath();
+              ctx.moveTo(tx, hubY);
+              ctx.lineTo(tx + Math.cos(ba) * 16, hubY + Math.sin(ba) * 16);
+              ctx.stroke();
+            }
+          }
+
+          // Volumetric near-valley mist banks passing softly in front of stream
+          drawMistBankLayer(w, groundY, 1, sun.x);
+
+          // Near Layer 3: Sleek viaduct relay gantries with subtle normal-mapped edge highlights
+          const pylonSpan = 260;
+          const pylonOffset = scrollDistance * 0.28;
+          const firstPylon = Math.floor(pylonOffset / pylonSpan) - 1;
+          const pylonCount = Math.ceil(w / pylonSpan) + 3;
+          for (let i = 0; i < pylonCount; i++) {
+            const px = (firstPylon + i) * pylonSpan - pylonOffset;
+            ctx.fillStyle = '#181a32';
+            ctx.fillRect(px, groundY - 26, 4.5, 26);
+            ctx.fillRect(px + 22, groundY - 26, 4.5, 26);
+            ctx.fillRect(px - 6, groundY - 28, 39, 4.5);
+
+            // Warm sunrise Fresnel rim along sun-facing top & right edges
+            ctx.fillStyle = 'rgba(252, 212, 134, 0.44)';
+            ctx.fillRect(px - 6, groundY - 29, 39, 1.4);
+            ctx.fillRect(px + 25.5, groundY - 26, 1.2, 26);
+          }
+
+          // Low warm atmospheric veil hugging directly behind the elevated track rail
+          const lowVeil = ctx.createLinearGradient(0, groundY - 28, 0, groundY + 2);
+          lowVeil.addColorStop(0, 'rgba(252, 214, 146, 0)');
+          lowVeil.addColorStop(1, 'rgba(252, 206, 132, 0.22)');
+          ctx.fillStyle = lowVeil;
+          ctx.fillRect(0, groundY - 28, w, 30);
+        }
+
+        // --- Layer 4: Sleek Track with Baked Texture, Normal Relief, AO & Wet Puddles ---
+        function drawTrack(w, h, groundY, sun) {
+          const deckH = 28;
+          const girderY = groundY + deckH;
+
+          // Deep shadow structure underneath elevated futuristic track
+          const subGrad = ctx.createLinearGradient(0, groundY, 0, h);
+          subGrad.addColorStop(0.0, '#171e3a');
+          subGrad.addColorStop(0.32, '#10162c');
+          subGrad.addColorStop(1.0, '#090d1c');
+          ctx.fillStyle = subGrad;
+          ctx.fillRect(0, groundY, w, h - groundY + 4);
+
+          // Matte composite deck surface base
+          const deckGrad = ctx.createLinearGradient(0, groundY, 0, girderY);
+          deckGrad.addColorStop(0.0, '#364160');
+          deckGrad.addColorStop(0.38, '#232c47');
+          deckGrad.addColorStop(1.0, '#151b32');
+          ctx.fillStyle = deckGrad;
+          ctx.fillRect(0, groundY, w, deckH);
+
+          // Tile pre-baked procedural asphalt/concrete pitting & hairline cracks across deck
+          if (ASSETS.concreteTrackPattern) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, groundY, w, deckH);
+            ctx.clip();
+            const mat = new DOMMatrix();
+            mat.translateSelf(-(scrollDistance % 256), groundY);
+            ASSETS.concreteTrackPattern.setTransform(mat);
+            ctx.globalAlpha = 0.85;
+            ctx.fillStyle = ASSETS.concreteTrackPattern;
+            ctx.fillRect(0, groundY, w, deckH);
+            ctx.restore();
+          }
+
+          // Ambient occlusion strip tucked directly beneath the overhanging top rail
+          const railAO = ctx.createLinearGradient(0, groundY + 2, 0, groundY + 11);
+          railAO.addColorStop(0.0, 'rgba(6, 9, 22, 0.58)');
+          railAO.addColorStop(1.0, 'rgba(6, 9, 22, 0)');
+          ctx.fillStyle = railAO;
+          ctx.fillRect(0, groundY + 2, w, 9);
+
+          // Recessed slab joints with simulated normal-mapped paired highlight/shadow edges & AO
+          const tickSpacing = 96;
+          const tickOffset = scrollDistance % tickSpacing;
+          for (let x = -tickOffset; x < w + tickSpacing; x += tickSpacing) {
+            // Subtle slab joint AO shadow
+            ctx.fillStyle = 'rgba(7, 10, 24, 0.52)';
+            ctx.fillRect(x + 48, groundY + 3, 3.2, deckH - 5);
+            // Sun-facing edge normal-map highlight
+            ctx.fillStyle = 'rgba(255, 226, 166, 0.22)';
+            ctx.fillRect(x + 51.2, groundY + 3, 1.2, deckH - 5);
+            // Tiny panel rivet dots flanking each joint
+            ctx.fillStyle = 'rgba(10, 14, 30, 0.65)';
+            ctx.fillRect(x + 44, groundY + 7, 2, 2);
+            ctx.fillRect(x + 44, groundY + 19, 2, 2);
+            ctx.fillStyle = 'rgba(255, 232, 180, 0.28)';
+            ctx.fillRect(x + 44.5, groundY + 6.5, 1, 1);
+            ctx.fillRect(x + 44.5, groundY + 18.5, 1, 1);
+
+            // Recessed subtle amber guide dash
+            ctx.fillStyle = 'rgba(252, 212, 128, 0.26)';
+            ctx.fillRect(x, groundY + 12, 22, 2.5);
+            ctx.fillStyle = 'rgba(8, 12, 26, 0.45)';
+            ctx.fillRect(x, groundY + 14.5, 22, 1);
+          }
+
+          // Glossy metallic top track rail with gliding golden specular sun glint
+          const railGrad = ctx.createLinearGradient(0, groundY - 2, 0, groundY + 4.5);
+          railGrad.addColorStop(0.0, '#fff4cf');
+          railGrad.addColorStop(0.38, '#f0a650');
+          railGrad.addColorStop(0.75, '#a86436');
+          railGrad.addColorStop(1.0, '#5a3626');
+          ctx.fillStyle = railGrad;
+          ctx.fillRect(0, groundY - 2, w, 5.2);
+
+          // Gliding sharp specular reflection glint centered beneath the sun
+          const specGrad = ctx.createLinearGradient(sun.x - 190, 0, sun.x + 190, 0);
+          specGrad.addColorStop(0.0, 'rgba(255, 250, 224, 0)');
+          specGrad.addColorStop(0.5, 'rgba(255, 252, 235, 0.90)');
+          specGrad.addColorStop(1.0, 'rgba(255, 250, 224, 0)');
+          ctx.fillStyle = specGrad;
+          ctx.fillRect(sun.x - 190, groundY - 2, 380, 2.2);
+
+          // Subtle brushed-metal sheen on top rail
+          if (ASSETS.brushedMetalPattern) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, groundY - 2, w, 5);
+            ctx.clip();
+            const rMat = new DOMMatrix();
+            rMat.translateSelf(-(scrollDistance % 128), groundY);
+            ASSETS.brushedMetalPattern.setTransform(rMat);
+            ctx.globalAlpha = 0.55;
+            ctx.fillStyle = ASSETS.brushedMetalPattern;
+            ctx.fillRect(0, groundY - 2, w, 5);
+            ctx.restore();
+          }
+
+          // Lower horizontal beam & repeating bridge support columns with surface texture + rim light
+          ctx.fillStyle = '#0c1124';
+          ctx.fillRect(0, girderY, w, 9);
+          ctx.fillStyle = 'rgba(255, 224, 158, 0.14)';
+          ctx.fillRect(0, girderY, w, 1.2);
+
+          const pillarSpacing = 220;
+          const pillarOffset = (scrollDistance * 0.92) % pillarSpacing;
+          for (let x = -pillarOffset; x < w + pillarSpacing; x += pillarSpacing) {
+            const pGrad = ctx.createLinearGradient(x, 0, x + 26, 0);
+            pGrad.addColorStop(0, '#0a0f20');
+            pGrad.addColorStop(0.75, '#11172d');
+            pGrad.addColorStop(1, '#1d2542');
+            ctx.fillStyle = pGrad;
+            ctx.fillRect(x, girderY + 8, 26, h - girderY);
+
+            // Subtle concrete pitting on columns
+            if (ASSETS.concreteTrackPattern) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(x, girderY + 8, 26, h - girderY);
+              ctx.clip();
+              ctx.globalAlpha = 0.35;
+              ctx.fillStyle = ASSETS.concreteTrackPattern;
+              ctx.fillRect(x, girderY + 8, 26, h - girderY);
+              ctx.restore();
+            }
+
+            // Warm sunrise Fresnel rim on right sun-facing column face
+            ctx.fillStyle = 'rgba(248, 192, 112, 0.18)';
+            ctx.fillRect(x + 23.5, girderY + 8, 2.5, h - girderY);
+
+            // Diagonal structural truss brace with ambient shadow
+            ctx.strokeStyle = 'rgba(6, 9, 20, 0.65)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(x + 26, girderY + 11);
+            ctx.lineTo(x + 92, girderY + 67);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(250, 218, 152, 0.08)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(x + 26, girderY + 10);
+            ctx.lineTo(x + 92, girderY + 65);
+            ctx.stroke();
+          }
+
+          // Planar reflections & animated golden caustics in rainwater/dew track puddles!
+          drawTrackPuddles(w, groundY, sun);
+        }
+
+        function drawTrackPuddles(w, groundY, sun) {
+          const scrollMod = scrollDistance % PUDDLE_SPAN;
+          for (const pd of trackPuddles) {
+            for (let rep = -1; rep <= Math.ceil(w / PUDDLE_SPAN) + 1; rep++) {
+              const px = pd.offset - scrollMod + rep * PUDDLE_SPAN;
+              if (px + pd.w < -40 || px > w + 40) continue;
+              const py = groundY + pd.yOff;
+              const pw = pd.w;
+              const ph = pd.h;
+
+              ctx.save();
+              // Clip to sleek elongated wet puddle silhouette embedded in the track surface
+              ctx.beginPath();
+              ctx.ellipse(px + pw * 0.5, py + ph * 0.5, pw * 0.5, ph * 0.5, 0, 0, Math.PI * 2);
+              ctx.clip();
+
+              // 1. Inverted sunrise sky gradient reflected inside puddle
+              const skyRef = ctx.createLinearGradient(0, py, 0, py + ph);
+              skyRef.addColorStop(0.0, 'rgba(246, 198, 122, 0.64)');
+              skyRef.addColorStop(0.45, 'rgba(148, 86, 92, 0.62)');
+              skyRef.addColorStop(1.0, 'rgba(24, 32, 62, 0.85)');
+              ctx.fillStyle = skyRef;
+              ctx.fillRect(px, py, pw, ph);
+
+              // 2. Inverted sun shimmer glow band aligned with sunX
+              const sunDist = Math.abs(px + pw * 0.5 - sun.x);
+              if (sunDist < 280) {
+                const sAlpha = Math.max(0, 1 - sunDist / 280) * 0.72;
+                const sg = ctx.createRadialGradient(sun.x, py + ph * 0.35, 4, sun.x, py + ph * 0.35, 95);
+                sg.addColorStop(0.0, `rgba(255, 240, 190, ${sAlpha.toFixed(3)})`);
+                sg.addColorStop(1.0, 'rgba(255, 190, 108, 0)');
+                ctx.fillStyle = sg;
+                ctx.fillRect(px, py, pw, ph);
+              }
+
+              // 3. Real-time inverted reflection of passing rover (fades softly with jump height)
+              const roverDist = Math.abs(rover.x - (px + pw * 0.5));
+              if (roverDist < pw * 0.62 + 45) {
+                const hFade = Math.max(0, 1 - (groundY - rover.y) / 140);
+                if (hFade > 0.04) {
+                  ctx.save();
+                  ctx.translate(rover.x, groundY + 1 + (groundY - rover.y) * 0.14);
+                  ctx.scale(1, -0.24);
+                  ctx.globalAlpha = 0.52 * hFade;
+                  ctx.fillStyle = '#dde4f2';
+                  ctx.beginPath();
+                  ctx.roundRect(-29, -36, 58, 22, 6);
+                  ctx.fill();
+                  ctx.fillStyle = '#5ee8ff';
+                  ctx.fillRect(9, -41, 8, 5);
+                  ctx.fillStyle = '#f2a148';
+                  ctx.fillRect(-24, -24, 44, 4);
+                  ctx.restore();
+                }
+              }
+
+              // 4. Real-time inverted reflections of nearby solar cells
+              for (const cell of solarCells) {
+                if (cell.x > px - 24 && cell.x < px + pw + 24) {
+                  const hFade = Math.max(0.15, 1 - (groundY - cell.y) / 210);
+                  ctx.save();
+                  ctx.globalCompositeOperation = 'lighter';
+                  ctx.globalAlpha = 0.55 * hFade;
+                  ctx.drawImage(ASSETS.goldBloom, cell.x - 18, py - 2, 36, ph + 6);
+                  ctx.restore();
+                }
+              }
+
+              // 5. Real-time inverted reflections of passing hazard barriers
+              for (const ob of obstacles) {
+                if (ob.x + ob.w > px - 12 && ob.x < px + pw + 12) {
+                  ctx.fillStyle = 'rgba(18, 20, 34, 0.58)';
+                  ctx.fillRect(ob.x, py, ob.w, ph);
+                  ctx.fillStyle = 'rgba(242, 152, 56, 0.42)';
+                  ctx.fillRect(ob.x + 6, py + 2, ob.w - 12, ph * 0.45);
+                }
+              }
+
+              // 6. Dual-phase scrolling golden water caustics
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.globalAlpha = 0.38;
+              const c1 = (elapsedTime * 28 + scrollDistance * 0.9) % 256;
+              for (let x = px - c1; x < px + pw + 256; x += 256) {
+                ctx.drawImage(ASSETS.causticTile, x, py - 6, 256, ph + 14);
+              }
+              ctx.restore();
+
+              ctx.restore();
+
+              // Crisp wet specular edge glint outlining top edge of puddle
+              ctx.strokeStyle = 'rgba(255, 232, 178, 0.32)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.ellipse(px + pw * 0.5, py + ph * 0.5, pw * 0.5, ph * 0.5, 0, Math.PI * 1.08, Math.PI * 1.92);
+              ctx.stroke();
+            }
+          }
+        }
+
+        function drawSpeedLines() {
+          if (speedLines.length === 0) return;
+          ctx.save();
+          ctx.lineWidth = 1.5;
+          for (const sl of speedLines) {
+            ctx.strokeStyle = `rgba(255, 234, 178, ${sl.alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(sl.x, sl.y);
+            ctx.lineTo(sl.x + sl.len, sl.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // --- Layer 5: Industrial Hazard Barriers (Normal-Relief, Wear, AO, Rim, Bloom) ---
+        function drawObstacle(ob, sun) {
+          ctx.save();
+          const sv = getShadowVector(ob.x + ob.w * 0.5, sun.x);
+
+          // Elongated soft directional sunrise shadow stretched away from the low sun
+          const baseH = ob.type === 'hover' ? ob.h * 0.85 : ob.h;
+          const shadowLen = Math.min(135, baseH * 1.15 * sv.scaleLen);
+          const shadowAlpha = ob.type === 'hover' ? 0.24 : 0.44;
+          const shGrad = ctx.createLinearGradient(ob.x + ob.w * 0.65, 0, ob.x - shadowLen, 0);
+          shGrad.addColorStop(0.0, `rgba(7, 10, 26, ${shadowAlpha})`);
+          shGrad.addColorStop(0.65, `rgba(7, 10, 26, ${(shadowAlpha * 0.45).toFixed(3)})`);
+          shGrad.addColorStop(1.0, 'rgba(7, 10, 26, 0)');
+          ctx.fillStyle = shGrad;
+          ctx.beginPath();
+          ctx.ellipse(
+            ob.x + ob.w * 0.4 - shadowLen * 0.38,
+            view.groundY + 1.5,
+            ob.w * 0.55 + shadowLen * 0.45,
+            ob.type === 'hover' ? 4.2 : 5.2,
+            0, 0, Math.PI * 2
+          );
+          ctx.fill();
+
+          // Grounded ambient occlusion hugging base of grounded barriers
+          if (ob.type !== 'hover') {
+            ctx.fillStyle = 'rgba(5, 8, 22, 0.68)';
+            ctx.beginPath();
+            ctx.ellipse(ob.x + ob.w * 0.5, view.groundY + 0.5, ob.w * 0.58, 3.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (ob.type === 'barrier' || ob.type === 'twin') {
+            const { x, y, w, h } = ob;
+
+            // Angled matte dark steel legs with subtle bevel edge
+            ctx.fillStyle = '#181d2d';
+            ctx.fillRect(x + 4, y + 6, 8, h - 6);
+            ctx.fillRect(x + w - 12, y + 6, 8, h - 6);
+            // Sun-facing right edge highlight on legs
+            ctx.fillStyle = 'rgba(255, 224, 162, 0.25)';
+            ctx.fillRect(x + 11, y + 6, 1, h - 6);
+            ctx.fillRect(x + w - 5, y + 6, 1, h - 6);
+
+            // Base steel anchor flange + rivets
+            ctx.fillStyle = '#2d354c';
+            ctx.fillRect(x, view.groundY - 6, w, 6);
+            ctx.fillStyle = 'rgba(255, 232, 184, 0.32)';
+            ctx.fillRect(x + 1, view.groundY - 6, w - 2, 1.2);
+
+            const panelH = h * 0.58;
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, panelH, 5);
+            ctx.clip();
+
+            ctx.fillStyle = '#1b1f2d';
+            ctx.fillRect(x, y, w, panelH);
+
+            // Weathered matte amber diagonal caution stripes
+            ctx.fillStyle = '#e89236';
+            for (let sx = -panelH; sx < w + panelH; sx += 18) {
+              ctx.beginPath();
+              ctx.moveTo(x + sx, y + panelH);
+              ctx.lineTo(x + sx + 9, y + panelH);
+              ctx.lineTo(x + sx + 9 + panelH * 0.72, y);
+              ctx.lineTo(x + sx + panelH * 0.72, y);
+              ctx.closePath();
+              ctx.fill();
+            }
+
+            // Pre-baked procedural wear/scuff stipple overlay
+            if (ASSETS.barrierWearPattern) {
+              ctx.globalAlpha = 0.75;
+              ctx.fillStyle = ASSETS.barrierWearPattern;
+              ctx.fillRect(x, y, w, panelH);
+              ctx.globalAlpha = 1;
+            }
+
+            // Subtle top-down matte diffuse shading gradient
+            const shade = ctx.createLinearGradient(0, y, 0, y + panelH);
+            shade.addColorStop(0.0, 'rgba(255, 234, 184, 0.14)');
+            shade.addColorStop(0.75, 'rgba(10, 14, 28, 0.10)');
+            shade.addColorStop(1.0, 'rgba(8, 10, 22, 0.42)');
+            ctx.fillStyle = shade;
+            ctx.fillRect(x, y, w, panelH);
+            ctx.restore();
+
+            // Normal-mapped beveled frame stroke (cool dark left/bottom, warm gold top/right)
+            ctx.strokeStyle = 'rgba(10, 13, 26, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, panelH, 5);
+            ctx.stroke();
+
+            // Corner rivet bolts (paired highlight & shadow)
+            const rivets = [
+              [x + 5, y + 5], [x + w - 5, y + 5],
+              [x + 5, y + panelH - 5], [x + w - 5, y + panelH - 5],
+            ];
+            for (const [rx, ry] of rivets) {
+              ctx.fillStyle = 'rgba(8, 10, 22, 0.78)';
+              ctx.beginPath(); ctx.arc(rx - 0.5, ry + 0.5, 1.4, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = 'rgba(255, 232, 182, 0.48)';
+              ctx.beginPath(); ctx.arc(rx + 0.3, ry - 0.3, 0.9, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Fresnel warm gold sunrise rim highlight tracing upper & right edges
+            ctx.strokeStyle = 'rgba(255, 226, 158, 0.85)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(x + 6, y + 0.8);
+            ctx.lineTo(x + w - 4, y + 0.8);
+            ctx.quadraticCurveTo(x + w - 0.5, y + 0.8, x + w - 0.5, y + 5);
+            ctx.lineTo(x + w - 0.5, y + panelH - 4);
+            ctx.stroke();
+
+            const pulse = 0.55 + 0.45 * Math.sin(ob.beaconPhase);
+            drawBeacon(x + w * 0.5, y - 4.5, 4.5, pulse);
+          } else if (ob.type === 'pylon') {
+            const { x, y, w, h } = ob;
+
+            const bodyGrad = ctx.createLinearGradient(x, y, x + w, y);
+            bodyGrad.addColorStop(0.0, '#1e2438');
+            bodyGrad.addColorStop(0.68, '#171c2d');
+            bodyGrad.addColorStop(1.0, '#3e445e');
+            ctx.fillStyle = bodyGrad;
+            ctx.beginPath();
+            ctx.moveTo(x + 5, y + 10);
+            ctx.lineTo(x + w - 5, y + 10);
+            ctx.lineTo(x + w, view.groundY);
+            ctx.lineTo(x, view.groundY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Clip surface wear & caution bands to tapered tower silhouette
+            ctx.save();
+            ctx.clip();
+            ctx.fillStyle = '#e88b34';
+            for (let b = 0; b < 3; b++) {
+              const by = y + 20 + b * 18;
+              ctx.fillRect(x, by, w, 8);
+              // Normal-mapped seam recess below each caution band
+              ctx.fillStyle = 'rgba(8, 10, 22, 0.52)';
+              ctx.fillRect(x, by + 8, w, 1.5);
+              ctx.fillStyle = 'rgba(255, 228, 168, 0.32)';
+              ctx.fillRect(x, by, w, 1);
+              ctx.fillStyle = '#e88b34';
+            }
+            if (ASSETS.barrierWearPattern) {
+              ctx.globalAlpha = 0.65;
+              ctx.fillStyle = ASSETS.barrierWearPattern;
+              ctx.fillRect(x, y, w, h);
+              ctx.globalAlpha = 1;
+            }
+            ctx.restore();
+
+            // Reinforced chamfered cap
+            ctx.fillStyle = '#2f3750';
+            ctx.beginPath();
+            ctx.roundRect(x - 2, y, w + 4, 12, 4);
+            ctx.fill();
+
+            // Fresnel warm gold rim light along top & right sun-facing slope
+            ctx.strokeStyle = 'rgba(255, 226, 158, 0.85)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(x + 1, y + 0.8);
+            ctx.lineTo(x + w + 1, y + 0.8);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x + w - 4.5, y + 12);
+            ctx.lineTo(x + w - 0.5, view.groundY);
+            ctx.stroke();
+
+            const pulse = 0.5 + 0.5 * Math.sin(ob.beaconPhase * 1.2);
+            drawBeacon(x + w * 0.5, y - 5, 5.2, pulse);
+          } else if (ob.type === 'hover') {
+            const { x, y, w, h } = ob;
+
+            // Translucent warm amber downward anti-grav thruster beam (subsurface volumetric haze)
+            const beam = ctx.createLinearGradient(x + w * 0.5, y + h, x + w * 0.5, view.groundY);
+            beam.addColorStop(0.0, 'rgba(250, 174, 72, 0.38)');
+            beam.addColorStop(0.55, 'rgba(245, 146, 56, 0.14)');
+            beam.addColorStop(1.0, 'rgba(245, 146, 56, 0)');
+            ctx.fillStyle = beam;
+            ctx.beginPath();
+            ctx.moveTo(x + 11, y + h);
+            ctx.lineTo(x + w - 11, y + h);
+            ctx.lineTo(x + w + 4, view.groundY);
+            ctx.lineTo(x - 4, view.groundY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Sleek chamfered drone shell
+            ctx.fillStyle = '#1c2234';
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, 8);
+            ctx.fill();
+
+            if (ASSETS.barrierWearPattern) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.roundRect(x, y, w, h, 8);
+              ctx.clip();
+              ctx.globalAlpha = 0.55;
+              ctx.fillStyle = ASSETS.barrierWearPattern;
+              ctx.fillRect(x, y, w, h);
+              ctx.restore();
+            }
+
+            // High-visibility weathered amber caution band
+            ctx.fillStyle = '#ea9338';
+            ctx.beginPath();
+            ctx.roundRect(x + 6, y + 8, w - 12, h - 16, 3);
+            ctx.fill();
+
+            // Dark recessed optical slit
+            ctx.fillStyle = '#121626';
+            ctx.fillRect(x + 15, y + 11, w - 30, h - 22);
+            // Tiny amber optical glint inside slit
+            ctx.fillStyle = '#ffe6a8';
+            ctx.fillRect(x + w - 22, y + 12.5, 4, 2);
+
+            // Fresnel golden rim highlight across top & right shell
+            ctx.strokeStyle = 'rgba(255, 228, 162, 0.82)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x + 10, y + 1);
+            ctx.lineTo(x + w - 8, y + 1);
+            ctx.stroke();
+
+            const pulse = 0.5 + 0.5 * Math.sin(ob.beaconPhase * 1.4);
+            drawBeacon(x + w * 0.5, y - 2.5, 4.2, pulse);
+          }
+
+          ctx.restore();
+        }
+
+        function drawBeacon(x, y, r, pulse) {
+          // Pre-baked additive emissive amber bloom
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const size = r * (6.5 + pulse * 3.8);
+          ctx.globalAlpha = 0.55 + pulse * 0.42;
+          ctx.drawImage(ASSETS.amberBloom, x - size * 0.5, y - size * 0.5, size, size);
+          ctx.restore();
+
+          ctx.fillStyle = pulse > 0.65 ? '#fff0c4' : '#f28c30';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // --- Layer 6: Glowing Solar Cells (Subsurface Shell, Ground Shadow, Specular, Bloom) ---
+        function drawSolarCell(cell, sun) {
+          const { x, y, r } = cell;
+          const hAbove = Math.max(0, view.groundY - y);
+          const sv = getShadowVector(x, sun.x);
+          const shAlpha = Math.max(0.08, 0.28 - hAbove / 500);
+
+          // Soft elongated golden-tinted directional ground shadow
+          ctx.save();
+          ctx.fillStyle = `rgba(24, 18, 36, ${shAlpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(x + sv.dirX * (hAbove * 0.22), view.groundY + 1, r * 1.05, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+
+          // Additive pre-baked golden emissive bloom halo
+          ctx.globalCompositeOperation = 'lighter';
+          const bSize = r * (5.2 + 0.5 * Math.sin(elapsedTime * 5 + cell.phase));
+          ctx.globalAlpha = 0.68;
+          ctx.drawImage(ASSETS.goldBloom, x - bSize * 0.5, y - bSize * 0.5, bSize, bSize);
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
+
+          // Outer spinning brass/gold containment gimbal ring
+          ctx.translate(x, y);
+          ctx.rotate(elapsedTime * 1.9 + cell.phase);
+          ctx.strokeStyle = 'rgba(255, 234, 168, 0.85)';
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * 1.12, r * 0.72, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Sharp glint dot orbiting ring
+          ctx.fillStyle = '#fff9df';
+          ctx.beginPath();
+          ctx.arc(r * 1.12, 0, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.rotate(-elapsedTime * 1.9 - cell.phase);
+
+          // Outer translucent glass shell (subsurface amber-gold edge scattering)
+          const shell = ctx.createRadialGradient(r * 0.2, -r * 0.2, r * 0.1, 0, 0, r * 1.05);
+          shell.addColorStop(0.0, 'rgba(255, 250, 224, 0.62)');
+          shell.addColorStop(0.68, 'rgba(250, 186, 78, 0.42)');
+          shell.addColorStop(1.0, 'rgba(255, 232, 162, 0.78)');
+          ctx.fillStyle = shell;
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.96);
+          ctx.lineTo(r * 0.76, 0);
+          ctx.lineTo(0, r * 0.96);
+          ctx.lineTo(-r * 0.76, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          // Inner bright photovoltaic crystal core
+          const core = ctx.createLinearGradient(-r * 0.4, -r * 0.6, r * 0.4, r * 0.6);
+          core.addColorStop(0.0, '#fff9df');
+          core.addColorStop(0.5, '#fad98d');
+          core.addColorStop(1.0, '#e89038');
+          ctx.fillStyle = core;
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.68);
+          ctx.lineTo(r * 0.50, 0);
+          ctx.lineTo(0, r * 0.68);
+          ctx.lineTo(-r * 0.50, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          // Sharp specular diamond reflection facet
+          ctx.fillStyle = 'rgba(255, 255, 245, 0.90)';
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.56);
+          ctx.lineTo(r * 0.26, -r * 0.08);
+          ctx.lineTo(0, r * 0.14);
+          ctx.lineTo(-r * 0.22, -r * 0.08);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.restore();
+        }
+
+        // --- Layer 7: Hero Rover (Brushed Metal, Normal Relief, AO, Cyan Eye, Fresnel Rim) ---
+        function drawRover(sun) {
+          const hAbove = Math.max(0, view.groundY - rover.y);
+          const sv = getShadowVector(rover.x, sun.x);
+          const shadowScale = Math.max(0.32, 1 - hAbove / 260);
+
+          // Soft elongated directional low-angle sunrise shadow shifting & softening with jump height
+          const shOffsetX = sv.dirX * (16 + hAbove * 0.36);
+          const shRx = (42 + hAbove * 0.22) * Math.max(0.65, shadowScale * 1.15);
+          const shRy = 5.4 * (0.75 + shadowScale * 0.25);
+          const shAlpha = Math.max(0.14, 0.50 * shadowScale);
+
+          ctx.save();
+          const shGrad = ctx.createRadialGradient(
+            rover.x + shOffsetX, view.groundY + 1, 6,
+            rover.x + shOffsetX, view.groundY + 1, shRx
+          );
+          shGrad.addColorStop(0.0, `rgba(6, 10, 26, ${shAlpha.toFixed(3)})`);
+          shGrad.addColorStop(0.65, `rgba(6, 10, 26, ${(shAlpha * 0.45).toFixed(3)})`);
+          shGrad.addColorStop(1.0, 'rgba(6, 10, 26, 0)');
+          ctx.fillStyle = shGrad;
+          ctx.beginPath();
+          ctx.ellipse(rover.x + shOffsetX, view.groundY + 1, shRx, shRy, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Transform around wheel-ground anchor for crisp squash, stretch & pitch
+          ctx.save();
+          ctx.translate(rover.x, rover.y);
+          ctx.scale(rover.squashX, rover.squashY);
+          ctx.translate(0, -20 + rover.suspensionBob);
+          ctx.rotate(rover.pitch);
+          ctx.translate(0, 20);
+
+          // Translucent cyan-gold double-jump thruster plume (subsurface scattering + emissive bloom)
+          if (rover.thrusterFlash > 0.02) {
+            const tf = rover.thrusterFlash;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            // Outer warm amber-gold edge scatter
+            const aSz = 78 * tf;
+            ctx.globalAlpha = 0.72 * tf;
+            ctx.drawImage(ASSETS.amberBloom, -28 - aSz * 0.5, -10 - aSz * 0.5, aSz, aSz);
+            // Hot cyan inner plasma core
+            const cSz = 50 * tf;
+            ctx.globalAlpha = 0.90 * tf;
+            ctx.drawImage(ASSETS.cyanBloom, -28 - cSz * 0.5, -12 - cSz * 0.5, cSz, cSz);
+            ctx.restore();
+          }
+
+          // Subtle trailing slipstream blending gold sunrise haze & cool thruster hint
+          if (gameState === STATE.PLAYING && !rover.damaged) {
+            const trailLen = 16 + (speed - PHYSICS.BASE_SPEED) * 0.06;
+            const trail = ctx.createLinearGradient(-34, -22, -34 - trailLen, -22);
+            trail.addColorStop(0.0, 'rgba(130, 232, 255, 0.36)');
+            trail.addColorStop(0.38, 'rgba(250, 212, 128, 0.34)');
+            trail.addColorStop(1.0, 'rgba(250, 212, 128, 0)');
+            ctx.fillStyle = trail;
+            ctx.beginPath();
+            ctx.moveTo(-34, -25.5);
+            ctx.lineTo(-34 - trailLen, -22);
+            ctx.lineTo(-34, -18.5);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Dark ambient occlusion cavity tucked directly beneath chassis & inside wheel wells
+          ctx.fillStyle = 'rgba(6, 9, 22, 0.78)';
+          ctx.beginPath();
+          ctx.arc(-22, -13, 14.5, Math.PI, Math.PI * 2);
+          ctx.arc(22, -13, 14.5, Math.PI, Math.PI * 2);
+          ctx.fill();
+
+          const bellyAO = ctx.createLinearGradient(0, -24, 0, -11);
+          bellyAO.addColorStop(0.0, 'rgba(6, 9, 22, 0.72)');
+          bellyAO.addColorStop(1.0, 'rgba(6, 9, 22, 0)');
+          ctx.fillStyle = bellyAO;
+          ctx.fillRect(-28, -22, 56, 11);
+
+          // Articulated rocker-bogie suspension struts with paired highlight/shadow relief
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#0e1324';
+          ctx.lineWidth = 5.4;
+          ctx.beginPath();
+          ctx.moveTo(-22, -12);
+          ctx.lineTo(-6, -24);
+          ctx.lineTo(14, -22);
+          ctx.lineTo(24, -12);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#475372';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(-22, -12);
+          ctx.lineTo(-6, -24);
+          ctx.lineTo(14, -22);
+          ctx.lineTo(24, -12);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(255, 228, 172, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-21, -13);
+          ctx.lineTo(-6, -25);
+          ctx.lineTo(14, -23);
+          ctx.lineTo(24, -13);
+          ctx.stroke();
+
+          // Dark matte titanium lower undercarriage chassis
+          ctx.fillStyle = '#1c2336';
+          ctx.beginPath();
+          ctx.roundRect(-29, -27, 58, 12, 4);
+          ctx.fill();
+
+          // Faint cool cyan bounce light along underside near optical eye & thruster
+          const bounceGrad = ctx.createLinearGradient(-28, -16, 30, -16);
+          bounceGrad.addColorStop(0.0, rover.thrusterFlash > 0.1 ? 'rgba(90, 232, 255, 0.48)' : 'rgba(90, 232, 255, 0.10)');
+          bounceGrad.addColorStop(0.5, 'rgba(90, 232, 255, 0.04)');
+          bounceGrad.addColorStop(1.0, rover.damaged ? 'rgba(255, 100, 72, 0.25)' : 'rgba(90, 232, 255, 0.28)');
+          ctx.fillStyle = bounceGrad;
+          ctx.fillRect(-26, -18, 52, 3);
+
+          // Primary ceramic-titanium sloped rover shell
+          const shellGrad = ctx.createLinearGradient(0, -37, 0, -19);
+          shellGrad.addColorStop(0.0, '#fbf8ef');
+          shellGrad.addColorStop(0.45, '#e2e6ef');
+          shellGrad.addColorStop(1.0, '#a6b0c4');
+          ctx.fillStyle = shellGrad;
+          ctx.beginPath();
+          ctx.moveTo(-32, -23);
+          ctx.lineTo(-26, -34);
+          ctx.lineTo(12, -35);
+          ctx.lineTo(31, -26);
+          ctx.lineTo(33, -20);
+          ctx.lineTo(-32, -20);
+          ctx.closePath();
+          ctx.fill();
+
+          // Clip brushed-metal texture, solar trim, seams, rivets & specular glint to shell
+          ctx.save();
+          ctx.clip();
+
+          if (ASSETS.brushedMetalPattern) {
+            ctx.globalAlpha = 0.65;
+            ctx.fillStyle = ASSETS.brushedMetalPattern;
+            ctx.fillRect(-34, -38, 70, 22);
+            ctx.globalAlpha = 1;
+          }
+
+          // Glossy gliding golden specular sweep across ceramic-metal armor
+          const glintX = -10 + Math.sin(elapsedTime * 1.6) * 20;
+          const glintGrad = ctx.createLinearGradient(glintX - 16, -36, glintX + 16, -18);
+          glintGrad.addColorStop(0.0, 'rgba(255, 240, 198, 0)');
+          glintGrad.addColorStop(0.5, 'rgba(255, 244, 212, 0.42)');
+          glintGrad.addColorStop(1.0, 'rgba(255, 240, 198, 0)');
+          ctx.fillStyle = glintGrad;
+          ctx.fillRect(-34, -38, 70, 22);
+
+          // Warm amber livery trim stripe with top specular highlight
+          ctx.fillStyle = '#ee9b42';
+          ctx.fillRect(-24, -25.5, 46, 3.2);
+          ctx.fillStyle = 'rgba(255, 244, 206, 0.65)';
+          ctx.fillRect(-24, -25.5, 46, 1);
+
+          // Simulated normal-mapped vertical armor panel seam + paired rivets
+          ctx.fillStyle = 'rgba(24, 30, 52, 0.34)';
+          ctx.fillRect(-4, -35, 1.2, 16);
+          ctx.fillStyle = 'rgba(255, 246, 222, 0.55)';
+          ctx.fillRect(-2.8, -35, 1, 16);
+
+          ctx.fillStyle = 'rgba(22, 28, 48, 0.45)';
+          ctx.fillRect(-8, -30, 1.5, 1.5);
+          ctx.fillRect(18, -28.5, 1.5, 1.5);
+          ctx.fillRect(-23, -30, 1.5, 1.5);
+          ctx.restore();
+
+          // Rear matte solar-fin spoiler accent with golden Fresnel edge
+          ctx.fillStyle = '#1f273f';
+          ctx.beginPath();
+          ctx.moveTo(-31, -30);
+          ctx.lineTo(-37, -38.5);
+          ctx.lineTo(-27.5, -38.5);
+          ctx.lineTo(-22, -30);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 228, 162, 0.78)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-37, -38.5);
+          ctx.lineTo(-27.5, -38.5);
+          ctx.lineTo(-22.5, -31);
+          ctx.stroke();
+
+          // Autonomous lidar / optical sensor turret
+          ctx.fillStyle = '#242d46';
+          ctx.beginPath();
+          ctx.roundRect(0, -44.5, 18.5, 10.5, 4);
+          ctx.fill();
+
+          // Cool cyan optical eye lens (glows brightly with emissive bloom + sharp glass glint)
+          const eyeColor = rover.damaged ? '#ff6448' : '#7ef0ff';
+          ctx.fillStyle = '#0e1828';
+          ctx.beginPath();
+          ctx.roundRect(10.5, -42, 7, 5, 1.5);
+          ctx.fill();
+          ctx.fillStyle = eyeColor;
+          ctx.beginPath();
+          ctx.roundRect(11.4, -41.2, 5.4, 3.4, 1);
+          ctx.fill();
+          // Tiny sharp specular lens highlight dot
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(14.8, -40.8, 1.4, 1.1);
+
+          // Additive emissive bloom on the optical eye
+          if (!rover.damaged) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = 0.72;
+            ctx.drawImage(ASSETS.cyanBloom, 14 - 22, -39.5 - 22, 44, 44);
+            ctx.restore();
+          }
+
+          // Subtle forward headlamp / sensor beam casting cool-gold sheen across track ahead
+          if (!rover.damaged) {
+            const beam = ctx.createLinearGradient(18, -38, 134, -14);
+            beam.addColorStop(0.0, 'rgba(130, 236, 255, 0.22)');
+            beam.addColorStop(0.32, 'rgba(255, 234, 178, 0.16)');
+            beam.addColorStop(1.0, 'rgba(255, 234, 178, 0)');
+            ctx.fillStyle = beam;
+            ctx.beginPath();
+            ctx.moveTo(17, -40);
+            ctx.lineTo(134, -36);
+            ctx.lineTo(134, -2);
+            ctx.lineTo(31, -21);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Crisp warm-gold Fresnel rim light tracing upper & sun-facing chassis silhouette
+          ctx.strokeStyle = 'rgba(255, 232, 168, 0.92)';
+          ctx.lineWidth = 1.65;
+          ctx.beginPath();
+          ctx.moveTo(-26, -34);
+          ctx.lineTo(12, -35);
+          ctx.lineTo(31, -26);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(2, -44.2);
+          ctx.lineTo(17, -44.2);
+          ctx.stroke();
+
+          // Double-jump charge pips (amber & cyan crisp micro-dots on side armor)
+          if (gameState === STATE.PLAYING && rover.jumpsUsed < 2) {
+            const left = 2 - rover.jumpsUsed;
+            for (let i = 0; i < left; i++) {
+              ctx.fillStyle = i === 0 ? '#7ef0ff' : '#fad98d';
+              ctx.fillRect(-18 + i * 7, -31.8, 4.5, 2.5);
+            }
+          }
+
+          // Articulated spinning wheels (matte rubber tire + shiny chrome rim & golden glint)
+          drawWheel(-22, -10.5, 11.2, rover.wheelAngle);
+          drawWheel(22, -10.5, 11.2, rover.wheelAngle);
+
+          ctx.restore();
+        }
+
+        function drawWheel(x, y, r, angle) {
+          ctx.save();
+          ctx.translate(x, y);
+
+          // Matte high-traction dark rubber tire (zero sharp gloss)
+          const tireGrad = ctx.createRadialGradient(-2, 2, r * 0.4, 0, 0, r);
+          tireGrad.addColorStop(0.0, '#101422');
+          tireGrad.addColorStop(0.85, '#191f30');
+          tireGrad.addColorStop(1.0, '#2a3044');
+          ctx.fillStyle = tireGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Warm golden Fresnel rim arc on upper sun-facing edge of tire
+          ctx.strokeStyle = 'rgba(255, 224, 152, 0.46)';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.arc(0, 0, r - 0.5, -Math.PI * 0.72, -Math.PI * 0.08);
+          ctx.stroke();
+
+          // Rotating tread notches & shiny chrome spokes
+          ctx.save();
+          ctx.rotate(angle);
+
+          // Glossy chrome alloy inner rim
+          ctx.strokeStyle = '#9aa6bf';
+          ctx.lineWidth = 1.9;
+          ctx.beginPath();
+          ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Brushed alloy spokes
+          ctx.strokeStyle = '#d8dee9';
+          ctx.lineWidth = 1.6;
+          for (let i = 0; i < 3; i++) {
+            const a = (Math.PI * 2 * i) / 3;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * -6.8, Math.sin(a) * -6.8);
+            ctx.lineTo(Math.cos(a) * 6.8, Math.sin(a) * 6.8);
+            ctx.stroke();
+          }
+
+          // Shiny alloy hub core
+          ctx.fillStyle = '#eef2f9';
+          ctx.beginPath();
+          ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Amber anodized hub cap center
+          ctx.fillStyle = '#ef9d42';
+          ctx.beginPath();
+          ctx.arc(0, 0, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+
+          // Stationary sharp golden sunrise glint sitting on sun-facing chrome rim arc
+          ctx.strokeStyle = 'rgba(255, 246, 206, 0.85)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, r - 3, -Math.PI * 0.48, -Math.PI * 0.16);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
+        // --- Layer 8: Translucent Backlit Dust, Bloom Particles, Rings & Popups ---
+        function drawFX() {
+          // Expanding shock & pickup rings with additive glow
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (const r of rings) {
+            const alpha = Math.max(0, 1 - r.life / r.maxLife);
+            ctx.strokeStyle = r.color;
+            ctx.globalAlpha = alpha * 0.88;
+            ctx.lineWidth = 2.4 * (0.4 + alpha * 0.6);
+            ctx.beginPath();
+            ctx.ellipse(r.x, r.y, r.rx, r.ry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // Particles: backlit translucent dust, golden emissive bloom motes & sparks
+          for (const p of particles) {
+            const alpha = Math.max(0, 1 - p.life / p.maxLife);
+            ctx.save();
+
+            if (p.kind === 'dust') {
+              // Subsurface scattering: soft amber-brown puff with glowing sunlit gold rim
+              const r = p.size;
+              ctx.globalAlpha = alpha * 0.48;
+              const dg = ctx.createRadialGradient(p.x + r * 0.35, p.y - r * 0.35, 0.4, p.x, p.y, r);
+              dg.addColorStop(0.0, 'rgba(255, 232, 168, 0.82)');
+              dg.addColorStop(0.55, 'rgba(222, 152, 92, 0.42)');
+              dg.addColorStop(1.0, 'rgba(130, 86, 78, 0)');
+              ctx.fillStyle = dg;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (p.kind === 'gold') {
+              // Additive pre-baked golden bloom behind crisp diamond mote
+              ctx.globalCompositeOperation = 'lighter';
+              const gs = p.size * 6.2;
+              ctx.globalAlpha = alpha * 0.65;
+              ctx.drawImage(ASSETS.goldBloom, p.x - gs * 0.5, p.y - gs * 0.5, gs, gs);
+
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = p.color;
+              ctx.translate(p.x, p.y);
+              ctx.rotate(Math.PI * 0.25);
+              const s = p.size * (0.55 + alpha * 0.45);
+              ctx.fillRect(-s * 0.5, -s * 0.5, s, s);
+            } else if (p.kind === 'cyan') {
+              ctx.globalCompositeOperation = 'lighter';
+              const cs = p.size * 5.8;
+              ctx.globalAlpha = alpha * 0.78;
+              ctx.drawImage(ASSETS.cyanBloom, p.x - cs * 0.5, p.y - cs * 0.5, cs, cs);
+              ctx.fillStyle = '#e8fbff';
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.size * 0.55, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = p.color;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.size * (0.4 + alpha * 0.6), 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            ctx.restore();
+          }
+
+          // Floating solar cell score pop-ups (+50)
+          for (const pop of popups) {
+            const t = pop.life / pop.maxLife;
+            const alpha = t < 0.22 ? t / 0.22 : 1 - (t - 0.22) / 0.78;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, alpha);
+            ctx.font = '700 17px "Avenir Next", "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(10, 14, 34, 0.62)';
+            ctx.fillText(pop.text, pop.x + 1, pop.y + 1.5);
+            ctx.fillStyle = '#fff0b8';
+            ctx.fillText(pop.text, pop.x, pop.y);
+            ctx.restore();
+          }
+        }
+
+        // --- Layer 9: ACES-Inspired Split Toning, Edge Vignette & Animated Film Grain ---
+        function drawCinemaPostFX() {
+          ctx.save();
+          // Reset to screen-space CSS pixels for uniform grain & vignette
+          ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+
+          // Subtle split-toning grade: cool dawn indigo depth in shadows, delicate amber warmth across mid-highs
+          ctx.globalCompositeOperation = 'soft-light';
+          const grade = ctx.createLinearGradient(0, 0, 0, view.cssH);
+          grade.addColorStop(0.0, 'rgba(26, 42, 92, 0.22)');
+          grade.addColorStop(0.55, 'rgba(248, 174, 96, 0.14)');
+          grade.addColorStop(1.0, 'rgba(14, 20, 48, 0.28)');
+          ctx.fillStyle = grade;
+          ctx.fillRect(0, 0, view.cssW, view.cssH);
+
+          // Gentle cinema vignette pulling focus naturally along the horizon track
+          ctx.globalCompositeOperation = 'source-over';
+          if (ASSETS.vignetteCanvas) {
+            ctx.drawImage(ASSETS.vignetteCanvas, 0, 0, view.cssW, view.cssH);
+          }
+
+          // Delicate animated procedural film grain across the frame
+          ctx.globalAlpha = prefersReducedMotion ? 0.022 : 0.036;
+          const gw = ASSETS.grainTile.width;
+          const gh = ASSETS.grainTile.height;
+          for (let y = -grainOffsetY; y < view.cssH; y += gh) {
+            for (let x = -grainOffsetX; x < view.cssW; x += gw) {
+              ctx.drawImage(ASSETS.grainTile, x, y);
+            }
+          }
+          ctx.restore();
+        }
+
+        function render() {
+          ctx.save();
+          ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale, 0, 0);
+
+          if (shakeTime > 0) {
+            const mag = shakeMag * (shakeTime / 0.28);
+            const sx = (Math.random() - 0.5) * 2 * mag;
+            const sy = (Math.random() - 0.5) * 2 * mag;
+            ctx.translate(sx, sy);
+          }
+
+          const sun = getSunPosition(view.worldW, view.groundY);
+
+          drawSkyAndSun(view.worldW, view.groundY, sun);
+          drawCrepuscularRays(view.worldW, view.groundY, sun);
+          drawSpeedLines();
+          drawParallaxHillsAndStream(view.worldW, view.groundY, sun);
+          drawTrack(view.worldW, view.worldH, view.groundY, sun);
+
+          for (const cell of solarCells) {
+            drawSolarCell(cell, sun);
+          }
+          for (const ob of obstacles) {
+            drawObstacle(ob, sun);
+          }
+
+          drawRover(sun);
+          drawFX();
+
+          ctx.restore();
+
+          // Screen-space cinema color grading, vignette & animated film grain
+          drawCinemaPostFX();
+        }
+
+        // Smooth hex color interpolation for dawn sky progression
+        function lerpColor(hexA, hexB, t) {
+          const a = parseInt(hexA.slice(1), 16);
+          const b = parseInt(hexB.slice(1), 16);
+          const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+          const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+          const r = Math.round(ar + (br - ar) * t);
+          const g = Math.round(ag + (bg - ag) * t);
+          const bl = Math.round(ab + (bb - ab) * t);
+          return `rgb(${r}, ${g}, ${bl})`;
+        }
+
+        // ===================================================================
+        // 12. Main 60fps Delta-Time Animation Loop
+        // ===================================================================
+        let lastFrameTime = performance.now();
+
+        function loop(now) {
+          const rawDt = (now - lastFrameTime) / 1000;
+          lastFrameTime = now;
+          const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+          update(dt);
+          render();
+          window.requestAnimationFrame(loop);
+        }
+
+        // Boot straight into the live sunlit attract-mode canvas
+        window.requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
